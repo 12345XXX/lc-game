@@ -220,6 +220,8 @@ export function fighter(id: number, side = 0) {
     box: null as null | number[],
     hit: false,
     combo: 0,
+    comboDamage: 0,
+    best: 0,
     inv: 0,
     lock: 0,
     land: 0,
@@ -256,6 +258,16 @@ export function match(a: number[], b: number[], training = false) {
     fx: [] as Effect[],
     training,
     serial: 0,
+    results: [] as { id: number; hp: number; best: number }[][],
+    impact: {
+      side: 0,
+      force: 0,
+      damage: 0,
+      x: 0,
+      y: 0,
+      at: -100,
+      blocked: false,
+    },
   };
 }
 export type Game = ReturnType<typeof match>;
@@ -324,7 +336,7 @@ const data = [
   [8, 7, 36, 111, 169, 50],
   [7, 10, 40, 125, 145, 155],
   [12, 9, 64, 252, 201, 120],
-  [5, 2, 29, 125, 96, 85],
+  [5, 2, 29, 125, 116, 85],
   [0, 0, 25, 0, 0, 0],
 ];
 export const stats = (m: number) => data[m] || data[0];
@@ -362,6 +374,7 @@ function move(p: Player, taps: number) {
     return;
   }
   if (p.stun) {
+    p.low = p.guard === 2;
     p.stun--;
     return;
   }
@@ -453,6 +466,7 @@ function strike(
   level = "mid",
   direct = true,
   knock = false,
+  superMove = g.p[i].move === 16,
 ) {
   const p = g.p[i],
     q = g.p[1 - i];
@@ -486,8 +500,33 @@ function strike(
   q.dash = 0;
   q.stun = block ? 9 : amount >= 80 ? 22 : 16;
   q.flash = block ? 0 : 6;
+  const chainHit = p.combo > 0 && superMove;
+  const force = block ? 0 : knock || amount >= 150 ? 3 : amount >= 80 ? 2 : 1;
+  const direction = q.x >= p.x ? 1 : -1;
   q.push =
-    (q.x >= p.x ? 1 : -1) * (block ? 5 : knock ? 19 : amount >= 80 ? 7 : 3);
+    direction *
+    (block
+      ? 4
+      : knock
+        ? 19
+        : chainHit
+          ? 3
+          : force === 2
+            ? 7
+            : force === 3
+              ? 9
+              : 2.6);
+  if (direct && (q.x <= 65 || q.x >= 1215))
+    p.push = -direction * (block ? 5 : knock ? 8 : 2);
+  g.impact = {
+    side: i,
+    force,
+    damage: dmg,
+    x,
+    y,
+    at: g.tick,
+    blocked: !!block,
+  };
   if (!block) {
     q.move = -1;
     q.hit = false;
@@ -499,22 +538,56 @@ function strike(
       q.y = q.vy = 0;
     }
     p.combo++;
+    p.comboDamage += dmg;
+    p.best = Math.max(p.combo, p.best);
     if (direct) p.hit = true;
   }
   energy(q, block ? 5 : 12);
-  if (p.move !== 16) energy(p, block ? 6 : amount > 75 ? 30 : 19);
-  g.freeze = Math.max(g.freeze, block ? 2 : amount >= 80 ? 6 : 3);
+  if (!superMove) energy(p, block ? 6 : amount > 75 ? 30 : 19);
+  // Don't accumulate full heavy hit stops on each beat of a flurry.
+  const hold = chainHit && !knock ? 2 : [2, 3, 5, 8][force];
+  g.freeze = Math.max(g.freeze, hold);
   g.serial++;
-  effect(g, i, block ? "block" : "spark", x, y);
+  effect(
+    g,
+    i,
+    block ? "block" : "spark",
+    x,
+    y,
+    0,
+    0,
+    force === 3 ? 20 : 13,
+    [49, 62, 90, 128][force],
+  );
   return true;
 }
-function attack(g: Game, i: number) {
+// A dash, unlike a roll or a cross-up, may not carry a fighter through a grounded opponent.
+const bodySpace = 104;
+function separate(g: Game) {
+  const [a, b] = g.p,
+    delta = b.x - a.x;
+  if (
+    Math.abs(delta) >= bodySpace ||
+    Math.abs(a.y - b.y) >= 108 ||
+    g.p.some((p) => p.move === 18 || (p.move === 16 && p.id === 4))
+  )
+    return;
+  const mid = Math.max(
+    64 + bodySpace / 2,
+    Math.min(1216 - bodySpace / 2, (a.x + b.x) / 2),
+  );
+  a.x = mid - ((delta < 0 ? -1 : 1) * bodySpace) / 2;
+  b.x = 2 * mid - a.x;
+}
+function attack(g: Game, i: number, targetX: number) {
   const p = g.p[i],
     q = g.p[1 - i],
     { id, move: m, t, dir: f } = p;
   p.box = null;
   if (m < 0) return;
-  const slide = (d: number) => (p.x = clamp(p.x + f * d));
+  const slide = (d: number) => {
+    p.x = clamp(p.x + f * d);
+  };
   if (m === 18) {
     if (t < 19) slide(12);
     return;
@@ -543,7 +616,7 @@ function attack(g: Game, i: number) {
     t === 5 &&
     q.move === 17 &&
     q.t <= 5 &&
-    Math.abs(q.x - p.x) < 100
+    Math.abs(q.x - p.x) <= 116
   ) {
     p.move = q.move = -1;
     p.push = -f * 10;
@@ -649,7 +722,7 @@ function attack(g: Game, i: number) {
     switch (id) {
       case 0:
         if (t === 23) {
-          p.lock = q.x;
+          p.lock = targetX;
           effect(g, i, "target", p.lock, 0, 190, 0, 6, 88, 30);
         }
         active = t >= 16 && t <= 22 && !p.contact;
@@ -715,7 +788,7 @@ function attack(g: Game, i: number) {
               g,
               i,
               "candle",
-              q.x + n * 104,
+              targetX + f * n * 104,
               109,
               148,
               0,
@@ -728,23 +801,26 @@ function attack(g: Game, i: number) {
   }
   if (!active) return;
   const behind = m === 16 && id === 5 ? reach : m === 16 && id === 4 ? 105 : 20;
-  p.box = [p.x - f * behind, 548 - y - 26, f * (reach + behind), 46];
-  const dist = (q.x - p.x) * f;
-  if (
-    dist >= -behind &&
-    dist <= reach &&
-    q.y <= y + 26 &&
-    q.y + height(q) >= y - 20
-  ) {
-    if (strike(g, i, q.x - f * 22, y, dmg, level, true, down)) {
-      p.contact = true;
-      if (level === "throw") q.push = f * 23;
+  return () => {
+    p.box = [p.x - f * behind, 548 - y - 26, f * (reach + behind), 46];
+    const dist = (q.x - p.x) * f;
+    if (
+      dist >= -behind &&
+      dist <= reach &&
+      q.y <= y + 26 &&
+      q.y + height(q) >= y - 20
+    ) {
+      if (strike(g, i, q.x - f * 22, y, dmg, level, true, down, m === 16)) {
+        p.contact = true;
+        if (level === "throw" && q.down) q.push = f * 23;
+      }
     }
-  }
+  };
 }
 function roundEnd(g: Game) {
   const [a, b] = g.p;
   if (!g.ko) {
+    g.results.push(g.p.map(({ id, hp, best }) => ({ id, hp, best })));
     g.ko = true;
     g.pause = 80;
     return;
@@ -762,6 +838,7 @@ function roundEnd(g: Game) {
     energy: old.energy,
   }));
   g.fx = [];
+  g.freeze = 0;
   g.round++;
   g.time = 3600;
   g.ko = false;
@@ -771,6 +848,10 @@ export function step(g: Game, keys: number[]) {
   if (g.winner >= 0) return;
   g.tick++;
   if (g.pause) {
+    if (g.ko) {
+      g.freeze = Math.max(0, g.freeze - 1);
+      g.fx = g.fx.filter((e) => ++e.age < e.life && !e.delay);
+    }
     if (!--g.pause && g.ko) roundEnd(g);
     return;
   }
@@ -784,22 +865,22 @@ export function step(g: Game, keys: number[]) {
   if (!g.training) g.time--;
   g.p.forEach((p, i) => {
     const q = g.p[1 - i];
-    if (!q.stun && !q.down) p.combo = 0;
+    if (!q.stun && !q.down) {
+      p.combo = 0;
+      p.comboDamage = 0;
+    }
+  });
+  g.p.forEach((p, i) => {
     move(p, taps[i]);
   });
-  const [a, b] = g.p,
-    delta = b.x - a.x;
-  if (
-    Math.abs(delta) < 78 &&
-    Math.abs(a.y - b.y) < 108 &&
-    !g.p.some((p) => p.move === 18 || (p.move === 16 && p.id === 4))
-  ) {
-    const mid = Math.max(103, Math.min(1177, (a.x + b.x) / 2));
-    a.x = mid - (delta < 0 ? -39 : 39);
-    b.x = 2 * mid - a.x;
-  }
-  attack(g, 0);
-  attack(g, 1);
+  const [a, b] = g.p;
+  separate(g);
+  // Assemble both attacks before applying damage so identical strikes trade.
+  const supers = g.p.map((p) => p.move === 16);
+  const ax = a.x, bx = b.x;
+  const contacts = [attack(g, 0, bx), attack(g, 1, ax)];
+  separate(g);
+  for (const apply of contacts) if (apply) apply();
   for (const e of g.fx) {
     if (e.delay) {
       e.delay--;
@@ -824,6 +905,7 @@ export function step(g: Game, keys: number[]) {
           e.low ? "low" : "mid",
           false,
           e.kind === "target",
+          supers[e.owner],
         )
       ) {
         e.damage = 0;
@@ -890,5 +972,5 @@ export function cpu(g: Game, i = 1) {
     if (d > 260 && phase < 34) return f | UP;
   }
   if (phase > 109 && d < 200) return back;
-  return d > 90 ? f : 0;
+  return d > bodySpace + 0.001 ? f : 0;
 }

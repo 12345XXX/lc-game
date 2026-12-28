@@ -1,3 +1,4 @@
+import { FightAudio } from "./audio.ts";
 import style from "./style.css?inline";
 import {
   roster,
@@ -7,6 +8,11 @@ import {
   fighter,
   codes,
   commands,
+  SPECIAL,
+  A,
+  S,
+  D,
+  SUPER,
   title,
   type Game,
 } from "./game.ts";
@@ -28,7 +34,9 @@ export function openFight(exit: () => void) {
   const stop = new AbortController(),
     opt = { signal: stop.signal };
   window.addEventListener("resize", resize, opt);
-  let confirmed = false;
+  let confirmed = false,
+    quiet = matchMedia("(prefers-reduced-motion: reduce)").matches,
+    beforeMenu = false;
   let g: Game,
     team = [0, 6, 7],
     slot = 0,
@@ -51,29 +59,10 @@ export function openFight(exit: () => void) {
     acc = 0,
     over = false,
     anim = 0;
-  let sound: AudioContext,
-    muted = false,
-    record = false,
+  const sound = new FightAudio();
+  let record = false,
     tape: number[] = [],
     play = 0;
-  function beep(freq: number, vol = 0.045, time = 0.1) {
-    if (muted || !window.AudioContext) return;
-    sound ??= new AudioContext();
-    const o = sound.createOscillator(),
-      v = sound.createGain();
-    o.type = "triangle";
-    o.frequency.value = freq;
-    o.frequency.exponentialRampToValueAtTime(
-      freq * 0.22,
-      sound.currentTime + time,
-    );
-    v.gain.value = vol;
-    v.gain.exponentialRampToValueAtTime(0.001, sound.currentTime + time);
-    o.connect(v);
-    v.connect(sound.destination);
-    o.start();
-    o.stop(sound.currentTime + time);
-  }
   function closeNet() {
     const old = socket;
     socket = null;
@@ -86,7 +75,7 @@ export function openFight(exit: () => void) {
     cancelAnimationFrame(anim);
     stop.abort();
     closeNet();
-    sound?.close();
+    sound.close();
     shell.remove();
     exit();
   }
@@ -104,7 +93,7 @@ export function openFight(exit: () => void) {
     view = team[slot];
     screen.innerHTML = `<div id="select"><header><b><em>///</em> SUN CIRCUIT　<small>太阳宫街赛　 /　格斗模式</small></b><button id="back">← 返回车库</button></header>
 <div id="pick"><div><div class="row"><h1>组建战队</h1><small>TEAM SELECT　/　3 VS 3</small></div><div id="cards"></div>
-<div class="order" id="order"></div><p style="color:#aeb9d3;font-size:15px">先点出场位，再选人物　·　选中队友可交换顺序</p></div>
+<div class="order" id="order"></div><p style="color:#aeb9d3;font-size:15px">点出场位换人　·　点右侧招式直接试招</p></div>
 <div><div id="hero"><canvas width="490" height="466" id="avatar"></canvas><div id="bio"></div></div>
 <div class="row" id="actions"><button id="lab">训练场</button><button class="primary" id="cpu">人机对战 ↗</button><button id="hostFight">开房</button><input id="pin" placeholder="4 位房号" maxlength="4" inputmode="numeric"><button id="joinFight">加入</button></div>
 <div id="status"></div></div></div></div>`;
@@ -121,7 +110,7 @@ export function openFight(exit: () => void) {
         const j = team.indexOf(i);
         if (j >= 0) team[j] = team[slot];
         team[slot] = view = i;
-        beep(520);
+        sound.click(520);
         refresh();
       };
     });
@@ -135,11 +124,12 @@ export function openFight(exit: () => void) {
     };
     refresh();
   }
-  function list(id: number) {
+  function list(id: number, preview = true) {
+    const tag = preview ? "button" : "div";
     return roster[id].moves
       .map(
         (m, i) =>
-          `<div class="skill"><kbd>${["P", "A", "S", "D", "空格"][i]}</kbd><span>${commands[i]}</span><b>${m}</b></div>`,
+          `<${tag} class="skill" data-skill="${i}"><kbd>${["P", "A", "S", "D", "空格"][i]}</kbd><span>${commands[i]}</span><b>${m}</b></${tag}>`,
       )
       .join("");
   }
@@ -148,6 +138,24 @@ export function openFight(exit: () => void) {
     $("hero").style.setProperty("--c", r.color);
     $("bio").innerHTML =
       `<small>0${view + 1}　/　${r.tag}</small><h1>${r.name}</h1><strong>${r.job}　·　${r.style}</strong><div id="moves">${list(view)}</div><p>${r.tip}</p>`;
+    root
+      .querySelectorAll<HTMLButtonElement>("#moves button")
+      .forEach((button, i) => {
+        button.title = "点击进入训练场试招";
+        button.onclick = () => {
+          if (socket) return;
+          start("lab");
+          // Use the usual input pipeline, with a reachable dummy for close attacks.
+          g.p[1].x =
+            g.p[0].x +
+            (i === 4 && [0, 2, 6, 8].includes(view)
+              ? 380
+              : i === 1 && view === 2
+                ? 220
+                : 93);
+          edges = [SPECIAL, A, S, D, SUPER][i];
+        };
+      });
     $("order").innerHTML = team
       .map(
         (id, i) =>
@@ -173,6 +181,7 @@ export function openFight(exit: () => void) {
     });
   }
   function online(pin: string) {
+    sound.unlock();
     if (socket) {
       closeNet();
       $("hostFight").textContent = "开房";
@@ -207,6 +216,7 @@ export function openFight(exit: () => void) {
       if (mode !== "online") start("online");
       g = m.game;
       confirmed = g.winner >= 0;
+      sound.observe(g);
       pending = pending.filter(([n]) => n > m.ack);
       for (const [, k] of pending) {
         const inputs = g.p.map((p) => p.prev);
@@ -229,6 +239,8 @@ export function openFight(exit: () => void) {
   function start(which: string) {
     if (which !== "online") closeNet();
     confirmed = false;
+    sound.reset();
+    lastRound = 0;
     mode = which;
     paused = boxes = reverse = over = stepOnce = record = guard = false;
     tape = [];
@@ -274,12 +286,16 @@ export function openFight(exit: () => void) {
       };
     } else
       $("audio").onclick = () => {
-        muted = !muted;
-        $("audio").textContent = muted ? "已静音" : "音效";
+        sound.muted = !sound.muted;
+        sound.unlock();
+        $("audio").textContent = sound.muted ? "已静音" : "音效";
       };
-    beep(400);
+    if ($("audio")) $("audio").textContent = sound.muted ? "已静音" : "音效";
+    sound.click(400);
   }
   function resetLab() {
+    sound.reset();
+    lastRound = 0;
     g = match([view], [g.p[1].id], true);
     g.p[0].x = reverse ? 770 : 510;
     g.p[1].x = 1280 - g.p[0].x;
@@ -291,25 +307,56 @@ export function openFight(exit: () => void) {
   function menu() {
     if ($("modal")) {
       $("modal").remove();
-      paused = false;
+      paused = beforeMenu;
       return;
     }
     resetKeys();
+    beforeMenu = paused;
     paused = mode !== "online";
     const id = g.p[side].id;
     screen.insertAdjacentHTML(
       "beforeend",
-      `<div id="modal"><div class="sheet"><h1>${roster[id].name}　/　招式</h1>${list(id)}<p>${roster[id].tip} 大招消耗两格气。方向按面朝右标注，换边后左右互换。</p><p>站立、蹲下、空中各有四种拳腿。轻击命中接重击，再接必杀。按住后退站防，斜下后蹲防。双击方向冲刺。J+K 翻滚，近身 →+U+I 投或拆投。</p>${mode === "lab" ? "<p>R 重置　B 判定框　N 单帧　V 录制 / 停止录制自己的动作　C 假人循环回放 / 停止</p>" : ""}<div class="row"><button id="home">回车库</button><button id="resume" class="primary">${mode === "online" ? "联机未暂停 · 关闭" : "继续　Esc"}</button></div></div></div>`,
+      `<div id="modal"><div class="sheet"><h1>${roster[id].name}　/　招式</h1>${list(id, false)}<p>${roster[id].tip} 大招消耗两格气。方向按面朝右标注，换边后左右互换。</p><p>站立、蹲下、空中各有四种拳腿。轻击命中接重击，再接必杀。按住后退站防，斜下后蹲防。双击方向冲刺。J+K 翻滚，近身 →+U+I 投或拆投。</p>${mode === "lab" ? "<p>R 重置　B 判定框　N 单帧　V 录制 / 停止录制自己的动作　C 假人循环回放 / 停止</p>" : ""}<div class="row"><button id="home">回车库</button><button id="motion"></button><button id="mute"></button><button id="resume" class="primary">${mode === "online" ? "联机未暂停 · 关闭" : "继续　Esc"}</button></div></div></div>`,
     );
     $("home").onclick = leave;
     $("resume").onclick = menu;
+    const settings = () => {
+      $("mute").textContent = sound.muted ? "音效关" : "音效开";
+      $("motion").textContent = quiet ? "固定镜头" : "动态镜头";
+      if ($("audio")) $("audio").textContent = sound.muted ? "已静音" : "音效";
+    };
+    $("motion").onclick = () => {
+      quiet = !quiet;
+      settings();
+    };
+    $("mute").onclick = () => {
+      sound.muted = !sound.muted;
+      sound.unlock();
+      settings();
+    };
+    settings();
+  }
+  function scorecard() {
+    return (
+      '<div class="scores"><div><b>回合</b><b>我方 · 剩余血量</b><b>对手 · 剩余血量</b><b>我的最高连击</b></div>' +
+      g.results
+        .map((round, n) => {
+          const l = round[side],
+            r = round[1 - side];
+          const name = (p: typeof l, win: boolean) =>
+            `<span class="${win ? "gold" : ""}">${roster[p.id].name} · ${p.hp}</span>`;
+          return `<div><i>0${n + 1}</i>${name(l, l.hp > r.hp)}${name(r, r.hp > l.hp)}<span>${l.best} HIT</span></div>`;
+        })
+        .join("") +
+      "</div>"
+    );
   }
   function result() {
     over = true;
     $("modal")?.remove();
     screen.insertAdjacentHTML(
       "beforeend",
-      `<div id="modal"><div class="sheet"><small>FINAL RESULT　/　${g.round} 回合</small><h1 style="margin:18px 0 32px">${g.winner === 2 ? "平局" : g.winner === side ? "胜利！" : "惜败"}　${g.winner === 2 ? "" : roster[g.p[g.winner].id].name}</h1><div class="row"><button id="home">返回车库</button><button id="selectAgain">重新选人</button>${mode === "cpu" ? '<button class="primary" id="retry">再战一局</button>' : ""}</div></div></div>`,
+      `<div id="modal"><div class="sheet"><small>FINAL RESULT　/　${g.round} 回合</small><h1 style="margin:18px 0 32px">${g.winner === 2 ? "平局" : g.winner === side ? "胜利！" : "惜败"}　${g.winner === 2 ? "" : roster[g.p[g.winner].id].name}</h1>${scorecard()}<div class="row"><button id="home">返回车库</button><button id="selectAgain">重新选人</button>${mode === "cpu" ? '<button class="primary" id="retry">再战一局</button>' : ""}</div></div></div>`,
     );
     $("home").onclick = leave;
     $("selectAgain").onclick = choose;
@@ -363,7 +410,7 @@ export function openFight(exit: () => void) {
   function update() {
     let k = held | edges;
     edges = 0;
-    const serial = g.serial;
+
     if (mode === "online") {
       if (g.winner >= 0) return;
       if (socket.readyState !== 1) return;
@@ -386,7 +433,7 @@ export function openFight(exit: () => void) {
       }
       step(g, [k, enemy]);
     }
-    if (g.serial !== serial) beep(g.freeze > 4 ? 154 : 276, 0.14, 0.13);
+    sound.observe(g, mode !== "online");
   }
   function html(id: string, value: string) {
     const el = $(id);
@@ -395,8 +442,18 @@ export function openFight(exit: () => void) {
       el.dataset.v = value;
     }
   }
+  let lastRound = 0;
+  const delayed = [1000, 1000];
   function hud() {
+    if (g.round !== lastRound) {
+      delayed[0] = g.p[0].hp;
+      delayed[1] = g.p[1].hp;
+      lastRound = g.round;
+    }
+
     g.p.forEach((p, i) => {
+      if (!g.freeze && !paused && g.tick - g.impact.at > 10)
+        delayed[i] = Math.max(p.hp, delayed[i] - 12);
       const r = roster[p.id],
         tag =
           i === side
@@ -413,7 +470,7 @@ export function openFight(exit: () => void) {
             .slice(1)
             .map((n) => roster[n].name)
             .join("　/　") || (g.training ? "自由练习" : "最后一人")
-        }</span></div><div class="bar"><div style="width:${p.hp / 10}%;--c:${r.color}"></div></div><div class="row"><div class="meter" style="--e:${p.energy / 3}%"></div><b style="font-size:15px">${p.hp} HP</b></div><div class="call">${p.combo > 1 ? p.combo + " HIT　" : ""}${p.callTime ? p.call : ""}</div>`,
+        }</span></div><div class="bar"><i style="width:${Math.max(delayed[i], p.hp) / 10}%"></i><div style="width:${p.hp / 10}%;--c:${r.color}"></div></div><div class="row"><div class="meter ${p.energy >= 200 ? "charged" : ""}" style="--e:${p.energy / 3}%"></div><b style="font-size:15px">${p.hp} HP</b></div><div class="call">${p.combo > 1 ? p.combo + " HIT · " + p.comboDamage + "　" : ""}${p.callTime ? p.call : ""}</div>`,
       );
     });
     html(
@@ -484,7 +541,7 @@ export function openFight(exit: () => void) {
           acc--;
         }
       }
-      scene(ctx, g, boxes);
+      scene(ctx, g, boxes, quiet);
       hud();
       if (location.search.includes("telemetry"))
         window.dispatchEvent(

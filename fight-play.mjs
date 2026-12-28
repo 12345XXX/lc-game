@@ -15,7 +15,9 @@ try {
     console.error(e);
   });
   p.setDefaultTimeout(6000);
-  await p.goto(`http://127.0.0.1:${process.env.PORT || 5173}/?telemetry`);
+  await p.goto(
+    (process.env.GAME_URL || `http://127.0.0.1:${process.env.PORT || 5173}`) + "/?telemetry",
+  );
   await p.waitForSelector("#list .on");
   await p.click("#fight");
   await p.waitForSelector("#avatar");
@@ -32,12 +34,21 @@ try {
   await p.click("#quit");
   if (process.argv.includes("--view")) process.exitCode = 0;
   else {
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < (process.argv.includes("--one") ? 1 : 3); n++) {
       await p.click('[data-id="' + [0, 7, 8][n] + '"]');
       await p.evaluate((n) => {
         let seed = 123 + n;
         Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-        window.sample = { shots: [], turns: [], serial: 0 };
+        window.sample = {
+          shots: [],
+          turns: [],
+          serial: 0,
+          maxCombo: [0, 0],
+          freeze: 0,
+          frames: 0,
+          dropped: 0,
+          last: 0,
+        };
         const sample = window.sample;
         let held = new Set(),
           next = 0,
@@ -55,6 +66,14 @@ try {
         function drive({ detail: g }) {
           const [a, b] = g.p,
             t = g.tick;
+          sample.frames++;
+          if (sample.last && t > sample.last + 2) sample.dropped++;
+          if (g.freeze) sample.freeze++;
+          sample.last = t;
+          g.p.forEach(
+            (p, i) =>
+              (sample.maxCombo[i] = Math.max(sample.maxCombo[i], p.combo)),
+          );
           if (g.winner >= 0) {
             input([]);
             sample.done = true;
@@ -101,7 +120,7 @@ try {
       }, n);
       await p.click("#cpu");
       await p.waitForFunction(() => window.sample.done, undefined, {
-        timeout: 145000,
+        timeout: 335000,
       });
       const s = await p.evaluate(() => window.sample);
       console.log(
@@ -114,8 +133,19 @@ try {
         s.serial,
         "actions",
         s.shots.length,
+        "maxCombo",
+        s.maxCombo,
+        "freeze%",
+        Math.round((s.freeze * 100) / s.frames),
+        "longFrames",
+        s.dropped,
       );
       assert(s.turns.length >= 3);
+      assert.equal(
+        await p.locator(".scores > div").count(),
+        s.turns.length + 1,
+      );
+      await shot("result-" + n);
       await p.click("#selectAgain");
     }
   }

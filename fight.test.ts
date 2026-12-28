@@ -151,3 +151,89 @@ test("同队伍和同输入回放逐帧一致，能完整结算", () => {
   }
   assert.ok(a.winner >= 0);
 });
+
+import { pose } from "./fight/pose.ts";
+test("重拳先蓄力，命中时完全伸展，结束前回到架势", () => {
+  const p = duel().p[0];
+  p.move = 2;
+  p.end = 28;
+  function at(t: number) {
+    return pose({ ...p, t }, t);
+  }
+  assert.ok(at(6).wind > 0.55);
+  assert.equal(at(10).ext, 1);
+  assert.ok(at(23).ext < 0.2);
+  assert.ok(at(10).bx - at(6).bx > 30);
+});
+test("格挡、轻拳、重拳、击倒区分停顿，连续重击不累积卡顿", () => {
+  const holds = [
+    [U, RIGHT],
+    [J, 0],
+    [U, 0],
+    [I | DOWN, 0],
+  ].map(([k, b]) => {
+    const g = duel();
+    for (let i = 0; i < 15 && !g.serial; i++) step(g, [k, b]);
+    return g.freeze;
+  });
+  assert.deepEqual(holds, [2, 3, 5, 8]);
+  const g = duel(1);
+  advance(g, 1, SUPER);
+  while (g.serial < 2 && g.tick < 50) step(g, [0, 0]);
+  assert.equal(g.serial, 2);
+  assert.equal(g.freeze, 2);
+});
+test("同帧直拳可相杀，交换左右不改变结果", () => {
+  for (const d of [-111, 111]) {
+    const g = duel(1, d);
+    advance(g, 4, J, J);
+    assert.equal(g.serial, 2);
+    assert.deepEqual(
+      g.p.map((p) => p.hp),
+      [954, 954],
+    );
+  }
+});
+test("贴身突进保持距离，翻滚能越过对手，角落不越界", () => {
+  for (const [id, k] of [
+    [1, SUPER],
+    [3, SUPER],
+    [3, A],
+    [4, A],
+    [1, S],
+    [0, U],
+  ]) {
+    const g = duel(id, 83);
+    g.p[1].x = 1216;
+    g.p[0].x = 1133;
+    for (let i = 0; i < 60; i++) {
+      step(g, [i === 0 ? k : 0, 0]);
+      assert.ok(g.p[1].x - g.p[0].x >= 103.999);
+      assert.ok(g.p[1].x <= 1216);
+    }
+  }
+  const h = duel();
+  advance(h, 27, ROLL);
+  assert.ok(h.p[0].x > h.p[1].x);
+});
+
+test("九人全组合换边后逐帧对称，同角色镜像平局", () => {
+  for (let a = 0; a < roster.length; a++) {
+    for (let b = a; b < roster.length; b++) {
+      const left = match([a], [b]), right = match([b], [a]);
+      while (left.winner < 0 && left.tick < 6600) {
+        for (const g of [left, right]) step(g, [cpu(g, 0), cpu(g, 1)]);
+        for (const [i, p] of left.p.entries()) {
+          const q = right.p[1 - i];
+          const label = `${a} vs ${b} @ ${left.tick}`;
+          assert.ok(Math.abs(p.x + q.x - 1280) < 0.001, label);
+          for (const key of ["hp", "energy", "combo", "best", "move", "stun"] as const)
+            assert.equal(p[key], q[key], `${label} ${key}`);
+        }
+      }
+      assert.ok(left.winner >= 0);
+      assert.equal(right.winner, left.winner === 2 ? 2 : 1 - left.winner);
+      if (a === b) assert.equal(left.winner, 2);
+    }
+  }
+});
