@@ -96,3 +96,5 @@ RACE_URL=ws://127.0.0.1/race node tricks-online.mjs
 方向键移动、跳跃与蹲下，按住后方向防御。J/K 轻拳腿，U/I 重拳腿，P 特殊技，A/S/D 三个必杀技，空格消耗两格气放大招。L 翻滚，O 近身投技。Esc 查看搓招表，联机查看时对局继续。训练场按 B 切换判定框，N 单帧，V 录制或结束录制，C 让假人镜像回放，R 重置位置和血量。
 
 `npm test` 包含格斗模拟测试。启动本地服务后运行 `npm run fight -- --one` 进行一局浏览器人机测试，去掉 `-- --one` 跑三局。`node fight-online.mjs` 用两个 Chrome 页面开房、互放大招、比较血量并验证回车库。
+
+Esc 菜单可以切换固定镜头和音效。结算页按回合列出双方剩余血量和己方最高连击。用 `node fight-visual.mjs` 抽查九人的大招、重拳和训练场单帧操作，详见[格斗实测记录](docs/fight-iteration.md)。
