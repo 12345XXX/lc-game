@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><link rel="icon" href="data:," /><title>太阳宫街赛 · SUN CIRCUIT</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: "PingFang SC", sans-serif;
+      color: #12253d;
+      background: #f7f5ed;
+      overflow: hidden;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      font-weight: 800;
+      border: 0;
+      padding: 14px;
+      border-radius: 12px;
+    }
+    button {
+      cursor: pointer;
+      background: white;
+      transition: 0.18s;
+    }
+    button:hover {
+      transform: translateY(-3px);
+    }
+    button:active {
+      transform: scale(0.97);
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    #garage {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(107deg, #faf8ee 41%, #a3e3e2 41%);
+      overflow: hidden;
+    }
+    #garage:before {
+      content: "";
+      position: absolute;
+      width: 45vw;
+      height: 45vw;
+      top: 47%;
+      left: 71%;
+      transform: translate(-50%, -50%);
+      background: #fff1bc;
+      border-radius: 50%;
+    }
+    #garage:after {
+      content: "";
+      position: absolute;
+      bottom: 14%;
+      right: -4%;
+      width: 65%;
+      height: 13%;
+      background: repeating-linear-gradient(
+        -58deg,
+        #fff7 0 22px,
+        transparent 22px 41px
+      );
+      transform: skewY(-7deg);
+    }
+    header,
+    footer,
+    #panel,
+    #caption,
+    #hud,
+    #lobby {
+      position: absolute;
+      z-index: 2;
+    }
+    header,
+    footer {
+      left: 5%;
+      right: 5%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    header {
+      top: 5%;
+    }
+    footer {
+      bottom: 4%;
+      font-size: 12px;
+    }
+    .logo {
+      font: italic 1000 21px Arial;
+      letter-spacing: -1px;
+    }
+    .logo b {
+      color: #ef4322;
+    }
+    #panel {
+      left: 6%;
+      width: 31%;
+      top: 49%;
+      transform: translateY(-50%);
+    }
+    h1 {
+      font-size: 5.5vw;
+      letter-spacing: -0.07em;
+      font-style: italic;
+      margin: 0 0 8px;
+      line-height: 1.18;
+    }
+    small {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 2px;
+    }
+    #list {
+      margin: 4vh 0 3vh;
+      display: grid;
+      gap: 9px;
+    }
+    #list button {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      text-align: left;
+      border: 2px solid #e6e5df;
+      padding: 1.5vh 16px;
+      font-size: 18px;
+    }
+    #list b {
+      color: #fff;
+      padding: 5px 12px;
+      transform: skew(-10deg);
+      border-radius: 6px;
+      font: italic 900 20px Arial;
+    }
+    #list .on {
+      border-color: #142943;
+      box-shadow: 0 3px #142943;
+    }
+    #list .on:after {
+      content: "✓";
+      margin-left: auto;
+    }
+    .row {
+      display: flex;
+      gap: 9px;
+    }
+    .row > * {
+      flex: 1;
+      min-width: 0;
+    }
+    .hot {
+      background: #f34824;
+      color: white;
+      box-shadow: 0 4px #b72813;
+    }
+    .dark {
+      background: #12253d;
+      color: white;
+      box-shadow: 0 4px #020b17;
+    }
+    #caption {
+      left: 71%;
+      transform: translateX(-50%);
+      bottom: 9%;
+      text-align: center;
+      font-size: 30px;
+      font-style: italic;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+    #caption small {
+      display: block;
+      font-style: normal;
+    }
+    #join {
+      margin-top: 12px;
+    }
+    #join input {
+      width: 55%;
+    }
+    #join button {
+      width: 42%;
+      margin-left: 3%;
+    }
+    #error {
+      color: #c13517;
+      position: absolute;
+    }
+    #lobby {
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(450px, 92%);
+      padding: 32px;
+      background: #fffdf4;
+      border-radius: 24px;
+      box-shadow: 0 0 0 100vw #16274577;
+    }
+    #lobby h2 {
+      margin: 6px 0;
+      font-size: 40px;
+    }
+    #hud {
+      inset: 0;
+      color: white;
+      text-shadow: 0 2px 5px #1239;
+      font-weight: 900;
+      pointer-events: none;
+    }
+    #stats,
+    #speed,
+    #hint,
+    #exit {
+      position: absolute;
+      background: #0a1d35de;
+      padding: 12px 20px;
+      border-radius: 14px;
+    }
+    #stats {
+      top: 4%;
+      left: 3%;
+      font-size: 20px;
+    }
+    #speed {
+      right: 3%;
+      bottom: 6%;
+      font: italic 900 24px Arial;
+    }
+    #hint {
+      bottom: 4%;
+      left: 3%;
+      font-size: 13px;
+    }
+    #exit {
+      top: 4%;
+      right: 3%;
+      pointer-events: auto;
+    }
+    #center {
+      white-space: pre-line;
+      position: absolute;
+      left: 50%;
+      top: 36%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      font-size: 54px;
+      font-style: italic;
+    }
+    #map {
+      left: 3%;
+      top: 18%;
+      background: #12253d99;
+      border-radius: 20px;
+    }
+    a {
+      color: inherit;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-height: 620px) {
+      #list {
+        margin: 10px 0;
+      }
+      #list button,
+      button,
+      input {
+        padding: 6px;
+      }
+      header,
+      footer {
+        font-size: 10px;
+      }
+      h1 {
+        font-size: 38px;
+      }
+      .logo {
+        font-size: 14px;
+      }
+    }
+    #tour {
+      position: absolute;
+      z-index: 5;
+      bottom: 4%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0b203bea;
+      border-radius: 18px;
+      padding: 10px;
+      white-space: nowrap;
+      color: white;
+    }
+    #tour button {
+      background: transparent;
+      color: white;
+      padding: 10px 15px;
+    }
+    #tour .chosen,
+    #visit {
+      background: #12253d;
+      color: white;
+    }
+    #tour .chosen {
+      background: #dc4422;
+    }
+    #visit {
+      padding: 8px 17px;
+      margin-left: 18px;
+    }
+    #speed {
+      bottom: 4%;
+      width: 268px;
+      background: #071c32ea;
+      border: 1px solid #ffffff54;
+      box-shadow: 0 8px 24px #08153142;
+      padding: 16px 19px;
+    }
+    #hint {
+      line-height: 1.9;
+    }
+    #bottles,
+    #dial {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font: 700 13px sans-serif;
+    }
+    #bottles b {
+      font: italic 900 16px Arial;
+      padding: 6px 9px;
+      color: #96a6b7;
+      border: 1px solid #698499;
+      border-radius: 7px;
+      transform: skew(-9deg);
+    }
+    #bottles .ready {
+      background: linear-gradient(#52ebff, #126df7);
+      color: #fff;
+      border-color: #b3fcff;
+      box-shadow: 0 0 12px #16d9ff99;
+    }
+    #use,
+    #pct {
+      margin-left: auto;
+    }
+    #use.active,
+    #pct {
+      color: #68faff;
+    }
+    #dial {
+      align-items: baseline;
+      margin: 6px 0;
+      font: italic 800 15px Arial;
+    }
+    #km {
+      font: italic 900 41px Arial;
+    }
+    #pct {
+      font-size: 20px;
+    }
+    #bar {
+      height: 13px;
+      border-radius: 4px;
+      overflow: hidden;
+      background: #38526b;
+      transform: skew(-12deg);
+    }
+    #nitro {
+      height: 100%;
+      background: linear-gradient(90deg, #227bff, #38f7ff);
+      transform-origin: left;
+    }
+    #action,
+    #next {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%) skew(-7deg);
+      font-size: 19px;
+      letter-spacing: 1px;
+      padding: 7px 18px;
+      border-radius: 7px;
+      background: #0a2341dc;
+    }
+    #action {
+      bottom: 20%;
+      color: #76ffff;
+      border-bottom: 3px solid currentColor;
+    }
+    #action.hotJet {
+      color: #ffe181;
+    }
+    #action.wall {
+      color: #ff9e78;
+    }
+    #next {
+      top: 4%;
+      white-space: pre;
+      color: #fff;
+    }
+    #pulse {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      box-shadow: inset 0 0 75px #32cbffb0;
+      transition: opacity 0.18s;
+    }
+    @media (max-width: 860px) {
+      #hint {
+        display: none;
+      }
+      #speed {
+        transform: scale(0.78);
+        transform-origin: right bottom;
+      }
+      #next {
+        top: 15%;
+      }
+      #action {
+        bottom: 28%;
+      }
+    }
+    #manual {
+      width: min(530px, 92vw);
+      border: none;
+      background: #fffdf5;
+      color: #12253d;
+      border-radius: 22px;
+      padding: 28px 34px;
+    }
+    #manual::backdrop {
+      background: #0b1c32a1;
+    }
+    #manual form {
+      float: right;
+    }
+    #manual h2 {
+      font-size: 30px;
+      margin: 6px 0;
+    }
+    #manual p {
+      font-size: 15px;
+      line-height: 1.8;
+      margin: 6px 0 16px;
+    }
+    #manual h3 {
+      margin: 14px 0 0;
+      color: #c73314;
+    }
+    #manual b {
+      white-space: nowrap;
+      background: #d6f0ef;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+    #help {
+      margin-left: 15px;
+      padding: 8px 14px;
+    }
+    #remaining {
+      position: absolute;
+      bottom: -3px;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: #ffb41c;
+      transform-origin: left;
+    }
+    #action.hotJet {
+      border-color: #6b5435;
+    }
+    #jetCount {
+      position: absolute;
+      left: 50%;
+      bottom: calc(20% + 47px);
+      transform: translateX(-50%);
+      font-size: 16px;
+      color: #ffecad;
+      text-shadow:
+        0 1px 3px #071c32,
+        0 2px 9px #071c32;
+    }
+    @media (max-width: 860px) {
+      #jetCount {
+        bottom: calc(28% + 47px);
+      }
+    }
+  </style>
+  <body>
+    <dialog id="manual">
+      <form method="dialog"><button>关闭 ×</button></form>
+      <small>DRIFT LAB　 /　右弯示例</small>
+      <h2>漂移与喷射</h2>
+      <p>
+        入弯按住 <b>↑ → Shift</b> 至少 0.25 秒。松开 Shift 和 →，按
+        <b>↑ ←</b> 拉回车头。左弯交换左右键。
+      </p>
+      <h3>双喷</h3>
+      <p>
+        松开油门，轻点 <b>→ Shift</b> 约 0.15 秒。出现两个 ◆ 后松开方向和
+        Shift，按 <b>↑ ←</b> 喷第一次，再松开重按 <b>↑</b> 喷第二次。
+      </p>
+      <h3>连喷</h3>
+      <p>
+        第一喷后，松开油门，再做一次 <b>→ Shift</b> 短漂，接
+        <b>↑ ←</b>。重复短漂和回正，最后点 <b>↑</b> 收尾。
+      </p>
+      <h3>断位漂移</h3>
+      <p>
+        第一漂结束时保持 <b>↑</b>，反打 <b>←</b> 并在 0.34 秒内再轻点一次
+        <b>Shift</b>。车尾快速回正后，松开再按 ↑ 小喷。
+      </p>
+      <small>◆ 表示一次可用小喷　 /　Ctrl 使用氮气瓶</small>
+    </dialog>
+    <div id="garage">
+      <header>
+        <div class="logo"><b>///</b> SUN CIRCUIT</div>
+        <small
+          >BEIJING　·　北京朝阳<button id="help">漂移教学</button
+          ><button id="visit">街区预览 ↗</button></small
+        >
+      </header>
+      <section id="panel">
+        <h1>太阳宫街赛</h1>
+        <small>太阳宫高速环线　/　2.40 KM　/　3 圈</small>
+        <div id="list"></div>
+        <div class="row">
+          <button class="hot" id="solo">单人试跑 ↗</button
+          ><button class="dark" id="host">创建房间</button>
+        </div>
+        <div id="join">
+          <input id="code" maxlength="4" placeholder="输入 4 位房号" /><button
+            id="enter"
+          >
+            加入比赛
+          </button>
+        </div>
+        <p id="error"></p>
+      </section>
+      <div id="caption"></div>
+      <footer>
+        <span>方向键驾驶　 Shift 漂移　 松开再按 ↑ 小喷　 Ctrl 氮气</span
+        ><a href="https://www.openstreetmap.org/copyright" target="_blank"
+          >地图数据 © OpenStreetMap contributors · ODbL</a
+        >
+      </footer>
+    </div>
+    <nav hidden id="tour"></nav>
+    <div id="lobby" hidden>
+      <small>太阳宫街赛　 /　好友房</small>
+      <h2 id="room"></h2>
+      <div id="names"></div>
+      <div class="row">
+        <button onclick="location.reload()">离开</button
+        ><button id="start" class="hot">发车</button>
+      </div>
+    </div>
+    <div id="hud" hidden>
+      <div id="stats"></div>
+      <canvas width="206" height="160" id="map"></canvas>
+      <div id="center"></div>
+      <div id="pulse"></div>
+      <div id="next" hidden></div>
+      <div id="jetCount" hidden></div>
+      <div id="action" hidden>
+        <span id="message"></span>
+        <div id="remaining"></div>
+      </div>
+      <div id="speed">
+        <div id="bottles">
+          <b id="bottle1">N₂O</b><b id="bottle2">N₂O</b><span id="use"></span>
+        </div>
+        <div id="dial"><span id="km">0</span> km/h <em id="pct">0%</em></div>
+        <div id="bar"><div id="nitro"></div></div>
+      </div>
+      <div id="hint">
+        ↑ 油门　↓ 刹车 / 倒车　← → 转向　Shift 漂移　R 复位<br />出弯松开
+        Shift，松开再按 ↑ 小喷　Ctrl 使用氮气
+      </div>
+      <button id="exit" onclick="location.reload()">返回车库</button>
+    </div>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>

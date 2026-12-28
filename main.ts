@@ -1,0 +1,537 @@
+import { InputBuffer } from "./controls.ts";
+import * as T from "three";
+import { kart, mesh } from "./model.ts";
+import { city } from "./city.ts";
+import {
+  create,
+  dt,
+  step,
+  point,
+  heading,
+  L,
+  finish,
+  corners,
+} from "./race.ts";
+type Elements = {
+  start: HTMLButtonElement;
+  code: HTMLInputElement;
+  map: HTMLCanvasElement;
+};
+const $ = <K extends string>(id: K) =>
+  document.getElementById(id) as K extends keyof Elements
+    ? Elements[K]
+    : HTMLElement;
+const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+document.body.append(renderer.domElement);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+const camera = new T.PerspectiveCamera(48, 1, 0.1, 900);
+function resize() {
+  renderer.setPixelRatio(
+    Math.min(
+      1.5,
+      devicePixelRatio,
+      Math.sqrt(2350000 / (innerWidth * innerHeight)),
+    ),
+  );
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+resize();
+window.onresize = resize;
+const studio = new T.Scene(),
+  track = city();
+for (const s of [studio, track]) {
+  s.add(new T.HemisphereLight(0xfffaff, 0xffe2cc, s === track ? 1.45 : 1.95));
+  const sun = new T.DirectionalLight(0xfff7eb, 2.07);
+  sun.position.set(6, 9, 5);
+  if (s === track) {
+    sun.position.set(-600, 280, 522);
+    sun.target.position.set(-360, 0, 578);
+    s.add(sun.target);
+    sun.shadow.mapSize.set(3072, 3072);
+    Object.assign(sun.shadow.camera, {
+      left: -270,
+      right: 270,
+      top: 270,
+      bottom: -270,
+      near: 10,
+      far: 760,
+    });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.castShadow = true;
+    sun.shadow.normalBias = 0.19;
+    sun.shadow.bias = -0.0002;
+    sun.shadow.autoUpdate = false;
+    sun.shadow.needsUpdate = true;
+  }
+  s.add(sun);
+}
+const stand = mesh(
+  studio,
+  new T.CylinderGeometry(2.55, 2.48, 0.18, 80),
+  0xf8fcf6,
+  0,
+  -0.095,
+  0,
+);
+mesh(
+  studio,
+  new T.CylinderGeometry(2.48, 2.45, 0.12, 80),
+  0x163958,
+  0,
+  -0.232,
+  0,
+);
+const cars = ["大黄狗", "豆包 AI", "赤焰号"],
+  subs = ["SHIBA EXPRESS", "DOUBAO AI", "RED COMET"];
+let k = 0,
+  models = cars.map((_, j) => kart(j));
+function select(n) {
+  k = (n + 3) % 3;
+  models.forEach((v, i) => {
+    studio.add(v);
+    v.visible = i === k;
+    $("list").children[i].className = i === k ? "on" : "";
+  });
+  $("caption").innerHTML =
+    cars[k] + "<small>0" + (k + 1) + "　/　" + subs[k] + "</small>";
+}
+cars.forEach((name, j) => {
+  const btn = document.createElement("button");
+  btn.innerHTML =
+    '<b style="background:' +
+    ["#ea8b09", "#387ff8", "#ec4229"][j] +
+    '">0' +
+    (j + 1) +
+    "</b>" +
+    name;
+  btn.onclick = () => select(j);
+  $("list").append(btn);
+});
+select(0);
+let racing = false,
+  self = 0,
+  sock,
+  players = [],
+  tick = 0,
+  local = create(),
+  seq = 0,
+  history = [],
+  last = performance.now(),
+  acc = 0;
+const buffer = new InputBuffer();
+const vehicles = new Map(),
+  keys = new Set();
+window.onkeydown = (e) => {
+  if (e.target.tagName === "INPUT" || $("manual").hasAttribute("open")) return;
+  if (tour >= 0) {
+    if (e.code === "Escape") view(-1);
+    if (e.code === "ArrowRight" || e.code === "ArrowLeft")
+      view(
+        (tour + scenes.length + (e.code === "ArrowRight" ? 1 : -1)) %
+          scenes.length,
+      );
+    return;
+  }
+  if (sock && !racing && e.code === "Space" && !$("lobby").hidden) {
+    e.preventDefault();
+    if (!e.repeat && !$("start").disabled) $("start").click();
+    return;
+  }
+  if (
+    racing &&
+    [
+      "ControlLeft",
+      "ControlRight",
+      "ShiftRight",
+      "ShiftLeft",
+      "Space",
+      "ArrowLeft",
+      "ArrowRight",
+      "ArrowUp",
+      "ArrowDown",
+      "KeyR",
+    ].includes(e.code)
+  )
+    e.preventDefault();
+  if (racing && tick <= 0) {
+    keys.add(e.code);
+    buffer.reset(controls());
+    return;
+  }
+  if (racing && !keys.has(e.code)) advanceTo(performance.now());
+  keys.add(e.code);
+  if (racing && !e.repeat) buffer.change(controls());
+  if (!racing && !sock && e.code.startsWith("Arrow"))
+    select(k + (e.code === "ArrowLeft" ? -1 : 1));
+  if (e.code === "Space") e.preventDefault();
+};
+window.onkeyup = (e) => {
+  if (racing && keys.has(e.code)) advanceTo(performance.now());
+  keys.delete(e.code);
+  if (racing) buffer.change(controls());
+};
+window.onblur = () => {
+  keys.clear();
+  buffer.reset();
+};
+function input() {
+  return { ...buffer.next(), seq: ++seq };
+}
+function controls() {
+  const down = (a, b = "") => keys.has(a) || keys.has(b);
+  return {
+    gas: down("KeyW", "ArrowUp"),
+    brake: down("KeyS", "ArrowDown"),
+    turn: +down("KeyD", "ArrowRight") - +down("KeyA", "ArrowLeft"),
+    drift: down("ShiftLeft", "ShiftRight") || down("Space"),
+    boost: down("ControlLeft", "ControlRight") || down("KeyJ"),
+    reset: down("KeyR"),
+  };
+}
+function enterRace() {
+  $("lobby").hidden = $("garage").hidden = true;
+  $("hud").hidden = false;
+  racing = true;
+  buffer.reset(controls());
+  camAngle = undefined;
+  camera.fov = 60;
+  acc = 0;
+  last = simulationTime = performance.now();
+}
+function addKart(p) {
+  const v = kart(p.car);
+  vehicles.set(p.id, v);
+  track.add(v);
+  v.userData.state = { ...p.s };
+}
+function connect(code) {
+  if (sock) return;
+  $("error").textContent = "";
+  const ws = (sock = new WebSocket(
+    (location.protocol === "https:" ? "wss://" : "ws://") +
+      location.host +
+      "/race",
+  ));
+  ws.onopen = () => ws.send(JSON.stringify({ code, car: k }));
+  ws.onclose = () => {
+    if (sock === ws) {
+      sock = null;
+      $("error").textContent = "连接已断开，请重新进入";
+      $("garage").hidden = false;
+      $("hud").hidden = $("lobby").hidden = true;
+      racing = false;
+      vehicles.forEach((v) => track.remove(v));
+      vehicles.clear();
+      history = [];
+    }
+  };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.error) {
+      $("error").textContent = m.error;
+      sock = null;
+      ws.close();
+      return;
+    }
+    if (m.id) {
+      self = m.id;
+      $("room").textContent = "房间 " + m.code;
+
+      return;
+    }
+    players = m.players;
+    tick = m.tick;
+    if (!m.started) {
+      $("lobby").hidden = false;
+      $("names").innerHTML = players
+        .map(
+          (p, i) =>
+            "<p>0" +
+            (i + 1) +
+            "　" +
+            cars[p.car] +
+            (p.id === self ? "　· 你" : "") +
+            (i === 0 ? "　· 房主" : "") +
+            "</p>",
+        )
+        .join("");
+      $("start").disabled = players[0].id !== self;
+      $("start").textContent = $("start").disabled ? "等待房主" : "发车";
+      return;
+    }
+    if (!racing) enterRace();
+    for (const [id, v] of vehicles)
+      if (!players.some((p) => p.id === id)) {
+        track.remove(v);
+        vehicles.delete(id);
+      }
+    for (const p of players) if (!vehicles.has(p.id)) addKart(p);
+    const me = players.find((p) => p.id === self);
+    history = history.filter((i) => i.seq > me.ack);
+    local = { ...me.s };
+    if (tick > 0) history.forEach((i) => step(local, i));
+  };
+}
+$("solo").onclick = () => {
+  if (sock || racing) return;
+  self = 0;
+  tick = -180;
+  local = create();
+  players = [{ id: 0, car: k, s: local, time: 0 }];
+  addKart(players[0]);
+  enterRace();
+};
+$("host").onclick = () => connect("");
+$("enter").onclick = () =>
+  /^\d{4}$/.test($("code").value)
+    ? connect($("code").value)
+    : ($("error").textContent = "请输入 4 位房号");
+$("start").onclick = () => sock.send('{"start":true}');
+const g = $("map").getContext("2d");
+function dot(d): [number, number] {
+  const p = point(d);
+  return [17 + (p.x + 590) * 0.234, 10 + (p.z - 410) * 0.234];
+}
+const clock = (t) => (t / 60).toFixed(2) + " s";
+const outline = new Path2D();
+for (let d = 0; d <= L + 5; d += 5) outline.lineTo(...dot(d));
+const telemetry = new URLSearchParams(location.search).has("telemetry");
+$("help").onclick = () => ($("manual") as HTMLDialogElement).showModal();
+const signs = corners.slice(0, 12);
+function instruments() {
+  const d = (local.d + L) % L;
+  const next = signs.find((v) => v.d > d) ?? signs[0];
+  const distance = Math.round((next.d - d + L) % L);
+  $("next").hidden = distance > 180 || local.d >= finish;
+  $("next").textContent =
+    (next.dir > 0 ? "↱  右弯" : "↰  左弯") + "   " + distance + " m";
+  const full = local.tanks === 2;
+  $("nitro").style.transform =
+    "scaleX(" + (full ? 1 : local.charge / 100) + ")";
+  $("pct").textContent = full ? "已满" : Math.floor(local.charge) + "%";
+  $("bottle1").classList.toggle("ready", local.tanks > 0);
+  $("bottle2").classList.toggle("ready", full);
+  $("use").textContent = local.boost
+    ? "喷射  " + local.boost.toFixed(1) + " s"
+    : local.tanks
+      ? "Ctrl  使用氮气"
+      : "Shift + 方向  集气";
+  $("use").classList.toggle("active", !!(local.tanks || local.boost));
+  let prompt = "";
+  if (local.resetTimer) prompt = "复位中";
+  else if (local.contact) prompt = "反打脱离护栏";
+  else if (local.cutTime) prompt = "断位漂移";
+  else if (local.flash && local.chain >= 2)
+    prompt = local.chain === 2 ? "双喷！" : "连喷 × " + local.chain;
+  else if (local.linked) prompt = "短漂 · 回正再按 ↑";
+  else if (local.shots === 2) prompt = "双喷就绪 · 点按两次 ↑";
+  else if (local.shots)
+    prompt = local.chain
+      ? "再按 ↑ 续喷"
+      : local.gasHeld
+        ? "松开 ↑ 再按 · 小喷"
+        : "按 ↑ 小喷";
+  else if (local.slide) prompt = local.tanks === 2 ? "氮气已满" : "漂移集气";
+  else if (local.spray) prompt = "小喷！";
+  else if (local.filled) prompt = "氮气 +1";
+  else if (local.boost) prompt = "氮气喷射";
+  $("remaining").style.transform =
+    "scaleX(" + Math.min(1, local.window / 0.68) + ")";
+  $("remaining").hidden = !local.shots;
+  $("jetCount").hidden =
+    !(local.chain || local.shots || local.cutTime) || local.d >= finish;
+  $("jetCount").textContent =
+    (local.chain ? local.chain + " 喷　" : "") +
+    (local.shots
+      ? "可喷 " + "◆".repeat(local.shots)
+      : local.cutTime
+        ? "快速回正"
+        : "");
+  $("action").hidden = !prompt || local.d >= finish;
+  $("message").textContent = prompt;
+  $("action").classList.toggle("hotJet", !!(local.window || local.spray));
+  $("action").classList.toggle("wall", !!local.contact);
+  $("pulse").style.opacity = local.boost ? ".95" : local.spray ? ".55" : "0";
+}
+let camAngle: number | undefined;
+// Consume elapsed ticks with the previous key state before a transition.
+let simulationTime = 0;
+function advanceTo(now: number) {
+  acc += Math.max(0, Math.min(0.15, (now - simulationTime) / 1000));
+  simulationTime = Math.max(simulationTime, now);
+
+  while (acc >= dt) {
+    acc -= dt;
+    if (!sock) {
+      if (!players[0].time && ++tick > 0) {
+        step(local, input());
+        if (local.d >= finish) players[0].time = tick;
+      }
+    } else if (sock.readyState === 1) {
+      const i = input();
+      sock.send(JSON.stringify(i));
+      if (tick > 0) {
+        history.push(i);
+        step(local, i);
+      }
+    }
+  }
+}
+function race(delta) {
+  advanceTo(performance.now());
+  g.clearRect(0, 0, 206, 160);
+
+  g.strokeStyle = "#fff";
+  g.lineWidth = 5;
+  g.stroke(outline);
+  const me = players.find((p) => p.id === self);
+  for (const p of players) {
+    const v = vehicles.get(p.id),
+      s = v.userData.state,
+      goal = p.id === self ? local : p.s;
+    const mix = 1 - Math.exp(-delta * (p.id === self ? 28 : 14));
+    for (const key of ["d", "lane", "yaw", "slip"])
+      s[key] += (goal[key] - s[key]) * mix;
+    const pos = point(s.d, s.lane);
+    v.position.set(pos.x, 0, pos.z);
+    v.rotation.y = Math.PI / 2 - pos.angle - s.yaw - s.slip;
+    v.rotation.z = -s.yaw * 0.12;
+    const effects = v.userData.effects;
+    effects.jets.visible = !!(goal.boost || goal.spray);
+    effects.jets.scale.set(
+      goal.boost ? 1.45 : 1,
+      1.25,
+      goal.boost ? 1.88 + 0.19 * Math.sin(tick) : 1.12,
+    );
+    if (goal.flash) effects.jets.scale.z += goal.flash * 3.5;
+    effects.jets.children.forEach((m, n) =>
+      m.material.color.setHex(
+        n % 2
+          ? 0xf2ffff
+          : goal.boost
+            ? 0x00bfff
+            : goal.chain >= 2
+              ? 0xff3d10
+              : 0xff8114,
+      ),
+    );
+    effects.sparks.visible = goal.slide > 0;
+    effects.sparks.position.z = -0.85 - (tick % 8) * 0.16;
+    if (p.id === self) {
+      const wanted = heading(s.d + 1.8, 4) + s.yaw * 0.38;
+      camAngle ??= wanted;
+      const diff = wanted - camAngle;
+      camAngle +=
+        Math.atan2(Math.sin(diff), Math.cos(diff)) *
+        (1 - Math.exp(-delta * 13));
+      const a = camAngle;
+      camera.position.set(
+        pos.x - 7.8 * Math.cos(a),
+        4.3,
+        pos.z - 7.8 * Math.sin(a),
+      );
+      camera.lookAt(pos.x + 7 * Math.cos(a), 1.05, pos.z + 7 * Math.sin(a));
+      camera.fov +=
+        (60 + goal.v * 0.16 + (goal.boost ? 6 : 0) - camera.fov) *
+        (1 - Math.exp(-delta * 8));
+      camera.updateProjectionMatrix();
+    }
+    g.beginPath();
+    g.arc(...dot(s.d), 6, 0, 7);
+    g.fillStyle = "#20cdff";
+    g.fill();
+  }
+  g.beginPath();
+  g.arc(...dot(local.d), 5, 0, 7);
+  g.fillStyle = "#ff4620";
+  g.fill();
+  const rank =
+    1 +
+    players.filter((p) =>
+      me.time ? p.time && p.time < me.time : p.s.d > me.s.d,
+    ).length;
+  $("stats").textContent =
+    "第 " +
+    rank +
+    " / " +
+    players.length +
+    " 名　·　" +
+    Math.min(3, 1 + Math.floor(Math.max(0, local.d) / L)) +
+    " / 3 圈　" +
+    clock(me.time || Math.max(0, tick));
+  const centerMessage = me.time
+    ? "完赛  #" + rank + "\n" + clock(me.time)
+    : tick <= 0
+      ? String(Math.max(1, Math.ceil(-tick / 60)))
+      : tick < 53
+        ? "GO!"
+        : "";
+  if ($("center").textContent !== centerMessage)
+    $("center").textContent = centerMessage;
+  $("km").textContent = String(
+    Math.round(me.time ? 0 : Math.abs(local.v) * 3.6),
+  );
+  instruments();
+  if (telemetry && !sock)
+    window.dispatchEvent(
+      new CustomEvent("lap-sample", { detail: { ...local, tick } }),
+    );
+  renderer.render(track, camera);
+}
+const scenes: [string, number[], number[]][] = [
+  ["冠捷大厦", [-555, 3, 707], [-464, 32, 675]],
+  ["大厦入口", [-481, 2, 662], [-471, 2.4, 670]],
+  ["太阳宫中路", [-435, 3, 555], [-373, 9, 548]],
+  ["凯德广场", [-324, 2.5, 452], [-327, 13, 487]],
+  ["地铁 C 口", [-253, 2, 502], [-266, 4.2, 519]],
+  ["太阳宫南街", [-286, 3, 459], [-252, 6, 532]],
+];
+let tour = -1;
+function view(i: number) {
+  tour = i;
+  $("garage").hidden = i >= 0;
+  $("tour").hidden = i < 0;
+  Array.from($("tour").children).forEach((el, n) =>
+    el.classList.toggle("chosen", n === i),
+  );
+}
+scenes.forEach(([title], i) => {
+  const b = document.createElement("button");
+  b.textContent = title;
+  b.onclick = () => view(i);
+  $("tour").append(b);
+});
+const back = document.createElement("button");
+back.textContent = "返回车库";
+back.onclick = () => view(-1);
+$("tour").append(back);
+$("visit").onclick = () => view(0);
+if (location.hash === "#street") view(0);
+function frame(now) {
+  const delta = Math.max(0, Math.min(0.1, (now - last) / 1000));
+  last = now;
+  if (tour >= 0) {
+    const [, from, target] = scenes[tour];
+    camera.position.fromArray(from);
+    camera.lookAt(new T.Vector3().fromArray(target));
+    camera.fov = 57;
+    camera.updateProjectionMatrix();
+    renderer.render(track, camera);
+  } else if (racing) race(delta);
+  else {
+    camera.fov = 37;
+    camera.updateProjectionMatrix();
+    const radius = Math.max(9.55, 14.5 / camera.aspect);
+    camera.position.set(0, 2.9, radius);
+    camera.lookAt(0, 0.77, 0);
+    const offset = radius * 0.141 * camera.aspect;
+    studio.position.x = offset;
+    models[k].rotation.y = -0.74 + 0.23 * Math.sin(now / 2400);
+    renderer.render(studio, camera);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
