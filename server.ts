@@ -1,3 +1,4 @@
+import { fights, fightTick, joinFight } from "./fight/rooms.ts";
 import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
 import { readFileSync, readdirSync } from "node:fs";
@@ -76,7 +77,7 @@ ws.on("connection", (socket) => {
     alive = true;
   });
   socket.on("close", () => clearInterval(heartbeat));
-  let room, p;
+  let room, p, fightInput;
   socket.on("error", () => socket.terminate());
   socket.on("message", (raw) => {
     let m;
@@ -86,6 +87,11 @@ ws.on("connection", (socket) => {
       return;
     }
     if (!m || typeof m !== "object") return;
+    if (fightInput) return fightInput(m);
+    if (!p && m.mode === "fight") {
+      fightInput = joinFight(socket, m, (c) => rooms.has(c));
+      return;
+    }
     if (!p) {
       let code = String(m.code || "");
       const error = (error: string) => socket.send(JSON.stringify({ error }));
@@ -96,7 +102,7 @@ ws.on("connection", (socket) => {
       } else {
         do {
           code = String(randomInt(1000, 10000));
-        } while (rooms.has(code));
+        } while (rooms.has(code) || fights.has(code));
         room = { code, players: new Map(), tick: 0, started: false };
         rooms.set(code, room);
       }
@@ -152,6 +158,7 @@ setInterval(() => {
   next = Math.max(next, now - 200);
   while (next <= now) {
     next += 1000 / 60;
+    fightTick();
     for (const r of rooms.values()) {
       r.tick++;
       if (r.started && r.tick > 0)

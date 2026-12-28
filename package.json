@@ -4,14 +4,15 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test test.ts tricks.test.ts",
+    "test": "node --test test.ts tricks.test.ts fight.test.ts",
     "dev": "node server.ts",
     "start": "node server.ts",
     "build": "vite build",
     "check": "tsc --noEmit",
     "smoke": "node smoke.mjs",
     "endurance": "node endurance.mjs",
-    "laps": "node laps.mjs"
+    "laps": "node laps.mjs",
+    "fight": "node fight-play.mjs"
   },
   "keywords": [],
   "author": "",

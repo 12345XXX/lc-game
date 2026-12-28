@@ -124,7 +124,29 @@ let racing = false,
 const buffer = new InputBuffer();
 const vehicles = new Map(),
   keys = new Set();
+let fighting = false;
+$("fight").onclick = async () => {
+  if (fighting || sock || racing) return;
+  fighting = true;
+  keys.clear();
+  buffer.reset();
+  try {
+    const { openFight } = await import("./fight/ui.ts");
+    $("garage").hidden = true;
+    openFight(() => {
+      fighting = false;
+      $("garage").hidden = false;
+      keys.clear();
+      buffer.reset();
+    });
+  } catch (error) {
+    fighting = false;
+    $("garage").hidden = false;
+    console.error(error);
+  }
+};
 window.onkeydown = (e) => {
+  if (fighting) return;
   if (e.target.tagName === "INPUT" || $("manual").hasAttribute("open")) return;
   if (tour >= 0) {
     if (e.code === "Escape") view(-1);
@@ -169,6 +191,7 @@ window.onkeydown = (e) => {
   if (e.code === "Space") e.preventDefault();
 };
 window.onkeyup = (e) => {
+  if (fighting) return;
   if (racing && keys.has(e.code)) advanceTo(performance.now());
   keys.delete(e.code);
   if (racing) buffer.change(controls());
@@ -513,6 +536,10 @@ if (location.hash === "#street") view(0);
 function frame(now) {
   const delta = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
+  if (fighting) {
+    requestAnimationFrame(frame);
+    return;
+  }
   if (tour >= 0) {
     const [, from, target] = scenes[tour];
     camera.position.fromArray(from);
