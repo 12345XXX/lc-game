@@ -1,21 +1,18 @@
+import { lookouts } from "./lookouts.ts";
 import { fleet } from "./garage.ts";
 import { recordCrossing, standings, readResults } from "./results.ts";
 import { showHistory, finishRace, updateBoard } from "./scoreboard.ts";
-const trackName = "太阳宫街赛";
+import { tracks, trackIndex } from "./tracks.ts";
+import { scenery } from "./scenery.ts";
+let course = tracks[0];
+let { name: trackName, L, finish, point, heading, dot } = course;
+let signs = course.corners;
+let outline = new Path2D();
 import { InputBuffer } from "./controls.ts";
 import * as T from "three";
-import { kart, mesh } from "./model.ts";
+import { kart, mesh, label } from "./model.ts";
 import { city } from "./city.ts";
-import {
-  create,
-  dt,
-  step,
-  point,
-  heading,
-  L,
-  finish,
-  corners,
-} from "./race.ts";
+import { create, dt, step } from "./race.ts";
 type Elements = {
   start: HTMLButtonElement;
   code: HTMLInputElement;
@@ -44,13 +41,13 @@ function resize() {
 }
 resize();
 window.onresize = resize;
-const studio = new T.Scene(),
-  track = city();
-for (const s of [studio, track]) {
-  s.add(new T.HemisphereLight(0xfffaff, 0xffe2cc, s === track ? 1.45 : 1.95));
+const studio = new T.Scene();
+let sunCity: T.Scene, track: T.Scene;
+function lighting(s: T.Scene, outdoors: boolean) {
+  s.add(new T.HemisphereLight(0xfffaff, 0xffe2cc, outdoors ? 1.45 : 1.95));
   const sun = new T.DirectionalLight(0xfff7eb, 2.07);
   sun.position.set(6, 9, 5);
-  if (s === track) {
+  if (outdoors) {
     sun.position.set(-600, 280, 522);
     sun.target.position.set(-360, 0, 578);
     s.add(sun.target);
@@ -71,6 +68,14 @@ for (const s of [studio, track]) {
     sun.shadow.needsUpdate = true;
   }
   s.add(sun);
+}
+lighting(studio, false);
+function originalScene() {
+  if (!sunCity) {
+    sunCity = city();
+    lighting(sunCity, true);
+  }
+  return sunCity;
 }
 const stand = mesh(
   studio,
@@ -166,6 +171,28 @@ $("fight").onclick = async () => {
     console.error(error);
   }
 };
+const pausePanel = $("pausePanel") as HTMLDialogElement;
+function pauseSolo() {
+  if (
+    !racing ||
+    sock ||
+    pausePanel.open ||
+    !$("result").hidden ||
+    players[0].time
+  )
+    return;
+  keys.clear();
+  buffer.reset();
+  pausePanel.showModal();
+}
+$("pause").onclick = pauseSolo;
+pausePanel.onclose = () => {
+  last = simulationTime = performance.now();
+  (document.activeElement as HTMLElement)?.blur();
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) pauseSolo();
+});
 window.onkeydown = (e) => {
   if (fighting) return;
   if (
@@ -181,6 +208,11 @@ window.onkeydown = (e) => {
         (tour + scenes.length + (e.code === "ArrowRight" ? 1 : -1)) %
           scenes.length,
       );
+    return;
+  }
+  if (racing && !sock && e.code === "Escape") {
+    e.preventDefault();
+    pauseSolo();
     return;
   }
   if (sock && !racing && e.code === "Space" && !$("lobby").hidden) {
@@ -251,8 +283,8 @@ let personalLap = 0;
 function removeVehicle(v: T.Group) {
   track.remove(v);
   v.traverse((obj) => {
-    if (obj instanceof T.Mesh) {
-      obj.geometry.dispose();
+    if (obj instanceof T.Mesh || obj instanceof T.Sprite) {
+      if (obj instanceof T.Mesh) obj.geometry.dispose();
       obj.material.map?.dispose();
       obj.material.dispose();
     }
@@ -280,6 +312,7 @@ function enterRace() {
   (document.activeElement as HTMLElement)?.blur();
   $("lobby").hidden = $("garage").hidden = true;
   $("hud").hidden = false;
+  $("pause").hidden = !!sock;
   racing = true;
   personalLap = readResults(trackName).fastest;
   buffer.reset(controls());
@@ -288,8 +321,38 @@ function enterRace() {
   acc = 0;
   last = simulationTime = performance.now();
 }
+function prepareTrack() {
+  if (track && track !== sunCity && track.userData.course !== course.id) {
+    track.traverse((o) => {
+      if (o instanceof T.InstancedMesh) o.dispose();
+      if (o instanceof T.Mesh) {
+        o.geometry.dispose();
+        o.material.map?.dispose();
+        o.material.dispose();
+      }
+    });
+    if (track.background instanceof T.Texture) track.background.dispose();
+  }
+  if (course.id === 0) track = originalScene();
+  else if (track?.userData.course !== course.id) {
+    track = scenery(course);
+    track.userData.course = course.id;
+  }
+}
 function addKart(p) {
+  prepareTrack();
   const v = kart(p.car);
+  if (sock && p.id !== self && p.grid) {
+    const badge = new T.Sprite(
+      new T.SpriteMaterial({
+        map: label("P" + p.grid + "  " + cars[p.car], "#112f49"),
+        depthTest: false,
+      }),
+    );
+    badge.position.y = 3.35;
+    badge.scale.set(3.25, 0.68, 1);
+    v.add(badge);
+  }
   vehicles.set(p.id, v);
   track.add(v);
   v.userData.state = { ...p.s };
@@ -302,7 +365,7 @@ function connect(code) {
       location.host +
       "/race",
   ));
-  ws.onopen = () => ws.send(JSON.stringify({ code, car: k }));
+  ws.onopen = () => ws.send(JSON.stringify({ code, car: k, track: course.id }));
   ws.onclose = () => {
     if (sock === ws) {
       sock = null;
@@ -322,6 +385,10 @@ function connect(code) {
     }
     if (m.id) {
       self = m.id;
+      choose(trackIndex(m.track));
+      prepareTrack();
+      $("roomTrack").textContent =
+        course.name + "　/　" + course.level + " · 好友房";
       $("room").textContent = "房间 " + m.code;
 
       return;
@@ -368,7 +435,7 @@ $("solo").onclick = () => {
   if (sock || racing) return;
   self = 0;
   tick = -180;
-  local = create(0, k);
+  local = create(0, k, course.id);
   players = [{ id: 0, car: k, s: local, time: 0, laps: [] }];
   addKart(players[0]);
   enterRace();
@@ -380,21 +447,78 @@ $("enter").onclick = () =>
     : ($("error").textContent = "请输入 4 位房号");
 $("start").onclick = () => sock.send('{"start":true}');
 const g = $("map").getContext("2d");
-function dot(d): [number, number] {
-  const p = point(d);
-  return [17 + (p.x + 590) * 0.234, 10 + (p.z - 410) * 0.234];
-}
 const clock = (t) => (t / 60).toFixed(2) + " s";
-const outline = new Path2D();
-for (let d = 0; d <= L + 5; d += 5) outline.lineTo(...dot(d));
+const selector = $("courses") as HTMLDialogElement;
+$("choose").onclick = () => selector.showModal();
+function routePath(t: typeof course) {
+  const path = new Path2D();
+  for (let d = 0; d < t.L; d += 3) path.lineTo(...t.dot(d));
+  path.closePath();
+  return path;
+}
+function choose(id: number) {
+  course = tracks[id];
+  ({ name: trackName, L, finish, point, heading, dot } = course);
+  signs = course.id ? course.corners : course.corners.slice(0, 12);
+  outline = routePath(course);
+  $("trackTitle").textContent = trackName;
+  $("visit").textContent = course.id ? "赛道预览 ↗" : "街区预览 ↗";
+  $("trackInfo").textContent =
+    course.level + "　·　" + (L / 1000).toFixed(2) + " KM　/　3 圈";
+  for (const [i, button] of Array.from($("routes").children).entries())
+    button.classList.toggle("chosen", i === id);
+  try {
+    sessionStorage.setItem("sun.course", String(id));
+  } catch {}
+}
+for (const t of tracks) {
+  const btn = document.createElement("button");
+  btn.innerHTML =
+    "<canvas width='412' height='320'></canvas><b>" +
+    t.name +
+    "</b><small>" +
+    t.level +
+    " · " +
+    (t.L / 1000).toFixed(2) +
+    " km</small><span>" +
+    t.hint +
+    "</span>";
+  const ctx = btn.querySelector("canvas").getContext("2d");
+  ctx.scale(2, 2);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = [
+    "#285171",
+    "#1792ae",
+    "#bd5627",
+    "#6f4ac8",
+    "#278364",
+    "#1260b1",
+    "#ae3e46",
+  ][t.id];
+  ctx.stroke(routePath(t));
+  ctx.fillStyle = "#ff4415";
+  ctx.beginPath();
+  ctx.arc(...t.dot(0), 8, 0, 7);
+  ctx.fill();
+  btn.onclick = () => {
+    choose(t.id);
+    selector.close();
+  };
+  $("routes").append(btn);
+}
+let preferred = 0;
+try {
+  preferred = trackIndex(Number(sessionStorage.getItem("sun.course")));
+} catch {}
+choose(preferred);
 const telemetry = new URLSearchParams(location.search).has("telemetry");
 $("help").onclick = () => ($("manual") as HTMLDialogElement).showModal();
-const signs = corners.slice(0, 12);
+
 function instruments() {
   const d = (local.d + L) % L;
   const next = signs.find((v) => v.d > d) ?? signs[0];
   const distance = Math.round((next.d - d + L) % L);
-  $("next").hidden = distance > 180 || local.d >= finish;
+  $("next").hidden = tick <= 0 || distance > 180 || local.d >= finish;
   $("next").textContent =
     (next.dir > 0 ? "↱  右弯" : "↰  左弯") + "   " + distance + " m";
   const full = local.tanks === 2;
@@ -411,6 +535,15 @@ function instruments() {
   $("use").classList.toggle("active", !!(local.tanks || local.boost));
   let prompt = "";
   if (local.resetTimer) prompt = "复位中";
+  else if (local.shortcut) prompt = "内线捷径";
+  else if (
+    tick > 0 &&
+    course.cut &&
+    course.cut.d - d > 42 &&
+    course.cut.d - d < 125 &&
+    !local.contact
+  )
+    prompt = "右侧绿道 · 避开锥桶";
   else if (local.contact) prompt = "反打脱离护栏";
   else if (local.cutTime) prompt = "断位漂移";
   else if (local.flash && local.chain >= 2)
@@ -441,9 +574,20 @@ function instruments() {
         : "");
   $("action").hidden = !prompt || local.d >= finish;
   $("message").textContent = prompt;
+  $("launch").hidden = tick > 0;
+  if (tick <= 0)
+    $("launch").textContent =
+      course.name + "　·　按住 ↑ 起步　 Shift + 方向漂移";
   $("action").classList.toggle("hotJet", !!(local.window || local.spray));
   $("action").classList.toggle("wall", !!local.contact);
-  $("pulse").style.opacity = local.boost ? ".95" : local.spray ? ".55" : "0";
+  $("pulse").classList.toggle("impact", !!local.contact);
+  $("pulse").style.opacity = local.contact
+    ? ".82"
+    : local.boost
+      ? ".95"
+      : local.spray
+        ? ".55"
+        : "0";
 }
 let camAngle: number | undefined;
 // Consume elapsed ticks with the previous key state before a transition.
@@ -474,13 +618,17 @@ function advanceTo(now: number) {
   }
 }
 function race(delta) {
-  if (!$("result").hidden) return;
+  if (!$("result").hidden || pausePanel.open) return;
   advanceTo(performance.now());
   g.clearRect(0, 0, 206, 160);
 
   g.strokeStyle = "#fff";
   g.lineWidth = 5;
   g.stroke(outline);
+  g.beginPath();
+  g.arc(...dot(0), 4.5, 0, 7);
+  g.fillStyle = "#ffd253";
+  g.fill();
   const me = players.find((p) => p.id === self);
   for (const p of players) {
     const v = vehicles.get(p.id),
@@ -512,7 +660,8 @@ function race(delta) {
               : 0xff8114,
       ),
     );
-    effects.sparks.visible = goal.slide > 0;
+    effects.sparks.visible = goal.slide > 0 || !!goal.contact;
+    effects.sparks.position.x = goal.contact * 0.7;
     effects.sparks.position.z = -0.85 - (tick % 8) * 0.16;
     if (p.id === self) {
       const wanted = heading(s.d + 1.8, 4) + s.yaw * 0.38;
@@ -593,14 +742,7 @@ function race(delta) {
     );
   renderer.render(track, camera);
 }
-const scenes: [string, number[], number[]][] = [
-  ["冠捷大厦", [-555, 3, 707], [-464, 32, 675]],
-  ["大厦入口", [-481, 2, 662], [-471, 2.4, 670]],
-  ["太阳宫中路", [-435, 3, 555], [-373, 9, 548]],
-  ["凯德广场", [-324, 2.5, 452], [-327, 13, 487]],
-  ["地铁 C 口", [-253, 2, 502], [-266, 4.2, 519]],
-  ["太阳宫南街", [-286, 3, 459], [-252, 6, 532]],
-];
+let scenes = lookouts(course);
 let tour = -1;
 function view(i: number) {
   tour = i;
@@ -610,22 +752,32 @@ function view(i: number) {
     el.classList.toggle("chosen", n === i),
   );
 }
-scenes.forEach(([title], i) => {
-  const b = document.createElement("button");
-  b.textContent = title;
-  b.onclick = () => view(i);
-  $("tour").append(b);
-});
-const back = document.createElement("button");
-back.textContent = "返回车库";
-back.onclick = () => view(-1);
-$("tour").append(back);
-$("visit").onclick = () => view(0);
-if (location.hash === "#street") view(0);
+function openPreview() {
+  if (sock || racing || fighting) return;
+  prepareTrack();
+  scenes = lookouts(course);
+  $("tour").replaceChildren();
+  scenes.forEach(([title], i) => {
+    const b = document.createElement("button");
+    b.textContent = title;
+    b.onclick = () => view(i);
+    $("tour").append(b);
+  });
+  const back = document.createElement("button");
+  back.textContent = "返回车库";
+  back.onclick = () => view(-1);
+  $("tour").append(back);
+  view(0);
+}
+$("visit").onclick = openPreview;
+if (location.hash === "#street") {
+  choose(0);
+  openPreview();
+}
 function frame(now) {
   const delta = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
-  if (fighting) {
+  if (fighting || !$("lobby").hidden) {
     requestAnimationFrame(frame);
     return;
   }

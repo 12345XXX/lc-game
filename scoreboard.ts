@@ -10,6 +10,7 @@ type Entry = Timing & {
   id: number;
   car: number;
   s: { d: number };
+  grid?: number;
   left?: boolean;
   ready?: boolean;
 };
@@ -121,7 +122,9 @@ export function updateBoard(entries: Entry[], me: Entry, cars: string[]) {
     ...standings(entries).map((p, i) => {
       const r = row(
         p.left && !p.time ? "—" : "#" + (i + 1),
-        cars[p.car] + (p.id === me.id ? " · 你" : ""),
+        (p.grid ? "P" + p.grid + "　" : "") +
+          cars[p.car] +
+          (p.id === me.id ? " · 你" : ""),
         p.ready ? "已准备" : p.left ? "已离开" : "",
         p.time
           ? clock(p.time)

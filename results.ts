@@ -10,11 +10,12 @@ export function recordCrossing(
   if (t.laps.length === 3) t.time = tick;
 }
 
-type Racer = Timing & { id: number; s: { d: number } };
+type Racer = Timing & { left?: boolean; id: number; s: { d: number } };
 export function standings<T extends Racer>(players: T[]) {
   return players.slice().sort((a, b) => {
     if (a.time || b.time)
       return (a.time || Infinity) - (b.time || Infinity) || a.id - b.id;
+    if (!!a.left !== !!b.left) return a.left ? 1 : -1;
     return b.s.d - a.s.d || a.id - b.id;
   });
 }

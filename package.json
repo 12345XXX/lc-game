@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test test.ts garage.test.ts results.test.ts tricks.test.ts fight.test.ts",
+    "test": "node --test test.ts scenery.test.mjs tracks.test.ts garage.test.ts results.test.ts tricks.test.ts fight.test.ts",
     "dev": "node server.ts",
     "start": "node server.ts",
     "build": "vite build",

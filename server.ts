@@ -1,3 +1,4 @@
+import { trackIndex, tracks } from "./tracks.ts";
 import { carIndex } from "./garage.ts";
 import { fights, fightTick, joinFight } from "./fight/rooms.ts";
 import { createServer } from "node:http";
@@ -5,7 +6,7 @@ import { WebSocketServer } from "ws";
 import { readFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { randomInt } from "node:crypto";
-import { blank, create, step, L } from "./race.ts";
+import { blank, create, step } from "./race.ts";
 import { recordCrossing } from "./results.ts";
 function productionHandler() {
   const files = new Map();
@@ -141,6 +142,7 @@ ws.on("connection", (socket) => {
         room = {
           code,
           departed: [],
+          track: trackIndex(m.track),
           players: new Map(),
           tick: 0,
           started: false,
@@ -159,7 +161,7 @@ ws.on("connection", (socket) => {
         ready: false,
       };
       room.players.set(socket, p);
-      socket.send(JSON.stringify({ id: p.id, code }));
+      socket.send(JSON.stringify({ id: p.id, code, track: room.track }));
     } else if (
       m.start &&
       !room.started &&
@@ -168,7 +170,10 @@ ws.on("connection", (socket) => {
       room.started = true;
       room.tick = -180;
       let n = 0;
-      for (const v of room.players.values()) v.s = create(n++, v.car);
+      for (const v of room.players.values()) {
+        v.s = create(n++, v.car, room.track);
+        v.grid = n;
+      }
     } else if (p.time) {
       if (m.rematch) {
         p.ready = true;
@@ -199,6 +204,7 @@ ws.on("connection", (socket) => {
       if (room.started)
         room.departed.push({
           id: p.id,
+          grid: p.grid,
           car: p.car,
           time: p.time,
           laps: p.laps,
@@ -226,15 +232,17 @@ setInterval(() => {
             p.ack = p.input.seq;
           }
           step(p.s, p.input);
-          recordCrossing(p, p.s.d, L, r.tick);
+          recordCrossing(p, p.s.d, tracks[r.track].L, r.tick);
         }
       if (r.tick % 3 === 0) {
         const msg = JSON.stringify({
           tick: r.tick,
+          track: r.track,
           started: r.started,
           departed: r.departed,
           players: [...r.players.values()].map(
-            ({ id, car, s, time, ack, laps, ready }) => ({
+            ({ id, car, s, time, ack, laps, ready, grid }) => ({
+              grid,
               laps,
               ready,
               id,

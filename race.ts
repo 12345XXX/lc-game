@@ -1,84 +1,7 @@
 import { carIndex, fleet } from "./garage.ts";
-// East and south in metres from 116.445 E, 39.975 N. OSM contributors, ODbL.
-const turns = [
-  [-551, 715, 0],
-  [-315, 418, 57],
-  // Closed race extension south of the station. Two switchbacks and an S.
-  [125, 845, 58],
-  [125, 1000, 56],
-  [-132, 1000, 48],
-  [-132, 898, 46],
-  [0, 898, 48],
-  [0, 768, 56],
-  [-140, 789, 42],
-  [-232, 902, 45],
-  [-350, 894, 38],
-  [-418, 823, 39],
-  [-578, 844, 54],
-  [-584, 770, 17],
-  [-568, 736, 10],
-];
-const lerp = (a: number[], b: number[], t: number) =>
-  a.map((x, i) => x + (b[i] - x) * t);
-function toward(a: number[], b: number[]) {
-  return lerp(a, b, a[2] / Math.hypot(b[0] - a[0], b[1] - a[1]));
-}
-// Adjacent corner cutbacks must leave a forward segment between the curves.
-for (let i = 0; i < turns.length; i++) {
-  const [x, z, r] = turns[i],
-    [u, v, q] = turns[(i + 1) % turns.length];
-  if (r + q >= Math.hypot(x - u, z - v))
-    throw new Error("Overlapping turns at " + i);
-}
-const path: number[][] = [];
-turns.forEach((p, i) => {
-  const a = toward(p, turns[(i + turns.length - 1) % turns.length]),
-    b = toward(p, turns[(i + 1) % turns.length]);
-  for (let j = 0; j <= p[2]; j++) {
-    const t = j / (p[2] || 1);
-    path.push(lerp(lerp(a, p, t), lerp(p, b, t), t));
-  }
-});
-let length = 0;
-const segments = path.map(([x, z], i) => {
-  const [u, v] = path[(i + 1) % path.length],
-    size = Math.hypot(u - x, v - z),
-    start = length;
-  length += size;
-  return { x, z, start, size, angle: Math.atan2(v - z, u - x) };
-});
-export const L = length,
-  finish = 3 * L,
-  dt = 1 / 60;
-function center(d: number) {
-  const s = ((d % L) + L) % L;
-  let lo = 0,
-    hi = segments.length;
-  while (lo + 1 < hi) {
-    const mid = (lo + hi) >> 1;
-    if (segments[mid].start <= s) lo = mid;
-    else hi = mid;
-  }
-  const { x, z, start, angle } = segments[lo];
-  return {
-    x: x + Math.cos(angle) * (s - start),
-    z: z + Math.sin(angle) * (s - start),
-  };
-}
-export function heading(d: number, span = 1.6) {
-  const a = center(d - span),
-    b = center(d + span);
-  return Math.atan2(b.z - a.z, b.x - a.x);
-}
-export function point(d: number, lane = 0) {
-  const { x, z } = center(d),
-    angle = heading(d);
-  return {
-    x: x - lane * Math.sin(angle),
-    z: z + lane * Math.cos(angle),
-    angle,
-  };
-}
+import { tracks, trackIndex } from "./tracks.ts";
+export const { L, finish, heading, point, corners } = tracks[0];
+export const dt = 1 / 60;
 export const blank = () => ({
   gas: false,
   brake: false,
@@ -87,8 +10,10 @@ export const blank = () => ({
   boost: false,
   reset: false,
 });
-export const create = (slot = 0, car = 0) => ({
+export const create = (slot = 0, car = 0, track = 0) => ({
   car: carIndex(car),
+  track: trackIndex(track),
+  shortcut: false,
   d: -Math.floor(slot / 2) * 5,
   lane: slot % 2 ? 2 : -2,
   v: 0,
@@ -146,6 +71,7 @@ function bank(s: State) {
 }
 
 export function step(s: State, i: Input) {
+  const { heading, finish, L, cut } = tracks[s.track];
   if (s.d >= finish) return;
   const spec = fleet[s.car];
   const tapShift = i.drift && !s.driftHeld;
@@ -160,6 +86,7 @@ export function step(s: State, i: Input) {
     breakChain(s);
     Object.assign(s, {
       lane: 0,
+      shortcut: false,
       v: 0,
       slip: 0,
       yaw: 0,
@@ -289,13 +216,34 @@ export function step(s: State, i: Input) {
       ? 0.19
       : 0.25 + Math.max(0, push * i.turn) * 0.55
     : 0.235;
-  const target = s.cutLock ? 0 : clamp(steering * i.turn - push, 0.77);
+  let target = s.cutLock ? 0 : clamp(steering * i.turn - push, 0.77);
+  // Ease outward yaw near a barrier only while linking jets.
+  if ((s.shots || s.spray || s.linked) && s.lane * target > 0)
+    target *= 1 - 0.75 * Math.min(1, Math.max(0, (Math.abs(s.lane) - 4) / 3));
   s.yaw +=
     (target - s.yaw) * (1 - Math.exp(-dt * (s.cutLock ? 24 : drift ? 6.5 : 9)));
   const slip = drift ? i.turn * (s.linked ? 0.32 : 0.5) : 0;
   s.slip += (slip - s.slip) * (1 - Math.exp(-dt * (s.cutLock ? 25 : 8)));
   s.lane += s.v * Math.sin(s.yaw) * dt;
-  s.d = Math.max(-18, s.d + s.v * Math.cos(s.yaw) * dt);
+  const delta = cut ? (s.d % L) - cut.d : Infinity;
+  // The inside of the first bend is shorter. Stay beyond the marked divider.
+  s.shortcut =
+    !!cut && Math.abs(delta) < 42 && s.lane * cut.dir >= 5 && !s.contact;
+  const arc = s.shortcut ? Math.max(0.68, 1 - Math.max(0, bend * s.lane)) : 1;
+  const advance = (s.v * Math.cos(s.yaw) * dt) / arc;
+  if (
+    cut &&
+    delta < -27 &&
+    delta + advance >= -27 &&
+    Math.abs(s.lane * cut.dir - 3.6) < 1.45
+  ) {
+    s.v *= 0.52;
+    s.spray = s.boost = s.clean = 0;
+    breakChain(s);
+    s.lane = cut.dir * 1.95;
+    s.yaw = 0;
+  }
+  s.d = Math.max(-18, s.d + advance);
   if (Math.abs(s.lane) >= 9) {
     const side = Math.sign(s.lane);
     s.lane = side * 9;
@@ -310,17 +258,3 @@ export function step(s: State, i: Input) {
     if (s.v > 14) s.v = Math.max(14, s.v - 30 * dt);
   } else if (Math.abs(s.lane) < 8.8) s.contact = 0;
 }
-export const corners = turns.slice(1).map(([x, z], i) => {
-  let best = Infinity,
-    d = 0;
-  for (const seg of segments) {
-    const dist = Math.hypot(seg.x - x, seg.z - z);
-    if (dist < best) {
-      d = seg.start;
-      best = dist;
-    }
-  }
-  const a = heading(d - 24),
-    b = heading(d + 24);
-  return { d, dir: Math.sign(Math.sin(b - a)), index: i + 1 };
-});

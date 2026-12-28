@@ -259,6 +259,15 @@
       left: 3%;
       font-size: 13px;
     }
+    #pause {
+      position: absolute;
+      top: calc(4% + 58px);
+      right: 3%;
+      background: #0a1d35de;
+      color: white;
+      pointer-events: auto;
+      padding: 9px 14px;
+    }
     #exit {
       top: 4%;
       right: 3%;
@@ -447,6 +456,7 @@
         bottom: 28%;
       }
     }
+    #pausePanel,
     #manual {
       width: min(530px, 92vw);
       border: none;
@@ -455,6 +465,7 @@
       border-radius: 22px;
       padding: 28px 34px;
     }
+    #pausePanel::backdrop,
     #manual::backdrop {
       background: #0b1c32a1;
     }
@@ -616,8 +627,123 @@
     #recordsOpen {
       padding: 8px 14px;
     }
+    #routeBar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    #routeBar small {
+      letter-spacing: 1px;
+    }
+    #choose {
+      padding: 7px 11px;
+      background: #d9eeea;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    #courses {
+      width: min(1000px, 94vw);
+      border: 0;
+      border-radius: 24px;
+      background: #fffdf5;
+      color: #12253d;
+      padding: 24px 28px;
+    }
+    #courses::backdrop {
+      background: #0a2338a8;
+      backdrop-filter: blur(5px);
+    }
+    #courses form {
+      float: right;
+    }
+    #courses h2 {
+      margin: 4px 0 16px;
+      font-size: 28px;
+    }
+    #courses p {
+      font-size: 13px;
+      margin: 14px 0 0;
+    }
+    #routes {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    #routes button {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      gap: 5px;
+      border: 2px solid #e7e9e7;
+      padding: 12px;
+    }
+    #routes button.chosen {
+      border-color: #142943;
+      box-shadow: 0 3px #142943;
+    }
+    #routes canvas {
+      position: static;
+      width: 100%;
+      height: clamp(74px, 15vh, 136px);
+      object-fit: contain;
+      background: #f1f6f6;
+      border-radius: 8px;
+    }
+    #routes b {
+      font-size: 18px;
+      margin-top: 4px;
+    }
+    #routes span {
+      color: #506474;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    @media (max-width: 780px) {
+      #routes {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    #launch {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 46%;
+      background: #112a43e6;
+      border-radius: 12px;
+      padding: 10px 18px;
+      white-space: nowrap;
+    }
+    #pulse.impact {
+      background: linear-gradient(
+        90deg,
+        #ff4b1766,
+        transparent 14%,
+        transparent 86%,
+        #ff4b1766
+      );
+    }
   </style>
   <body>
+    <dialog id="courses">
+      <form method="dialog"><button>关闭 ×</button></form>
+      <small>TRACK SELECT　/　3 LAPS</small>
+      <h2>选择赛道</h2>
+      <div id="routes"></div>
+      <p>
+        红点为起点。新赛道首弯右侧绿道可抄近路，碰到锥桶会减速。好友房跟随房主选图。
+      </p>
+    </dialog>
+    <dialog id="pausePanel">
+      <small>TIME TRIAL</small>
+      <h2>已暂停</h2>
+      <p>继续后重新按住 ↑ 加速，R 可复位到路中。</p>
+      <form method="dialog" class="row">
+        <button class="hot">继续比赛</button
+        ><button type="button" onclick="location.reload()">返回车库</button>
+      </form>
+    </dialog>
     <dialog id="manual">
       <form method="dialog"><button>关闭 ×</button></form>
       <small>DRIFT LAB　 /　右弯示例</small>
@@ -686,8 +812,10 @@
         >
       </header>
       <section id="panel">
-        <h1>太阳宫街赛</h1>
-        <small>太阳宫高速环线　/　2.40 KM　/　3 圈</small>
+        <h1 id="trackTitle">太阳宫街赛</h1>
+        <div id="routeBar">
+          <small id="trackInfo"></small><button id="choose">切换赛道 ⇄</button>
+        </div>
         <div id="list"></div>
         <div id="ratings" title="抓地和集气以大黄狗为 100%"></div>
         <div class="row">
@@ -713,7 +841,7 @@
     </div>
     <nav hidden id="tour"></nav>
     <div id="lobby" hidden>
-      <small>太阳宫街赛　 /　好友房</small>
+      <small id="roomTrack">好友房</small>
       <h2 id="room"></h2>
       <div id="names"></div>
       <div class="row">
@@ -726,6 +854,7 @@
       <div hidden id="split"></div>
       <canvas width="206" height="160" id="map"></canvas>
       <div id="center"></div>
+      <div id="launch"></div>
       <div id="pulse"></div>
       <div id="next" hidden></div>
       <div id="jetCount" hidden></div>
@@ -744,7 +873,8 @@
         ↑ 油门　↓ 刹车 / 倒车　← → 转向　Shift 漂移　R 复位<br />出弯松开
         Shift，松开再按 ↑ 小喷　Ctrl 使用氮气
       </div>
-      <button id="exit" onclick="location.reload()">返回车库</button>
+      <button id="pause">暂停 · Esc</button
+      ><button id="exit" onclick="location.reload()">返回车库</button>
     </div>
     <script type="module" src="/main.ts"></script>
   </body>
