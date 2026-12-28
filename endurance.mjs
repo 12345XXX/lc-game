@@ -1,5 +1,15 @@
+import { create, blank, step, finish } from "./race.ts";
 import { WebSocket } from "ws";
 import assert from "node:assert/strict";
+function expectedTicks(slot, car) {
+  const state = create(slot, car);
+  let ticks = 0;
+  while (state.d < finish && ticks < 26000) {
+    step(state, { ...blank(), gas: true });
+    ticks++;
+  }
+  return ticks;
+}
 const url = `ws://127.0.0.1:${process.env.PORT || 5173}/race`;
 const open = async (car) => {
   const s = new WebSocket(url);
@@ -55,7 +65,9 @@ a.on("message", (raw) => {
     );
     assert.equal(m.players[0].car, 0);
     assert.equal(m.players[1].car, 1);
-    assert(m.players[0].time < m.players[1].time);
+    assert.equal(m.players[0].time, expectedTicks(0, 0));
+    assert(Math.abs(m.players[1].time - 60 - expectedTicks(1, 1)) < 15);
+    assert(m.players[1].time < m.players[0].time);
     send(a, { rematch: true });
     send(b, { rematch: true });
   }

@@ -1,3 +1,4 @@
+import { carIndex } from "./garage.ts";
 import { fights, fightTick, joinFight } from "./fight/rooms.ts";
 import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
@@ -148,7 +149,7 @@ ws.on("connection", (socket) => {
       }
       p = {
         id: ++id,
-        car: [0, 1, 2].includes(m.car) ? m.car : 0,
+        car: carIndex(m.car),
         input: blank(),
         pending: [],
         s: create(),
@@ -167,7 +168,7 @@ ws.on("connection", (socket) => {
       room.started = true;
       room.tick = -180;
       let n = 0;
-      for (const v of room.players.values()) v.s = create(n++);
+      for (const v of room.players.values()) v.s = create(n++, v.car);
     } else if (p.time) {
       if (m.rematch) {
         p.ready = true;

@@ -1,3 +1,4 @@
+import { carIndex, fleet } from "./garage.ts";
 // East and south in metres from 116.445 E, 39.975 N. OSM contributors, ODbL.
 const turns = [
   [-551, 715, 0],
@@ -86,7 +87,8 @@ export const blank = () => ({
   boost: false,
   reset: false,
 });
-export const create = (slot = 0) => ({
+export const create = (slot = 0, car = 0) => ({
+  car: carIndex(car),
   d: -Math.floor(slot / 2) * 5,
   lane: slot % 2 ? 2 : -2,
   v: 0,
@@ -145,6 +147,7 @@ function bank(s: State) {
 
 export function step(s: State, i: Input) {
   if (s.d >= finish) return;
+  const spec = fleet[s.car];
   const tapShift = i.drift && !s.driftHeld;
   s.driftHeld = i.drift;
   const tapGas = i.gas && !s.gasHeld;
@@ -228,7 +231,7 @@ export function step(s: State, i: Input) {
       const speed = Math.min(1.2, s.v / 38);
       const angle = Math.min(1, Math.abs(s.slip) / 0.36);
       if (s.tanks < 2) {
-        s.charge += dt * speed * (24 + 44 * angle);
+        s.charge += dt * speed * (24 + 44 * angle) * spec.charge;
         if (s.charge >= 100) {
           s.tanks++;
           s.charge = s.tanks === 2 ? 0 : s.charge - 100;
@@ -266,15 +269,19 @@ export function step(s: State, i: Input) {
       s.v + (s.chain > 1 ? 5.4 : 3.6),
     );
   }
-  const cap = s.boost ? 60 : s.spray ? jetCap(s.chain) : 38;
+  const cap = s.boost ? 60 : s.spray ? jetCap(s.chain) : spec.speed;
   if (i.brake) s.v = Math.max(-8, s.v - dt * 31);
   else if (!i.gas) s.v = Math.sign(s.v) * Math.max(0, Math.abs(s.v) - dt * 9);
   else if (s.v > cap) s.v = Math.max(cap, s.v - 14 * dt);
-  else s.v = Math.min(cap, s.v + dt * (s.boost || s.spray ? 37 : 14));
+  else
+    s.v = Math.min(
+      cap,
+      s.v + dt * (s.boost || s.spray ? 37 : spec.acceleration),
+    );
   const a = heading(s.d - 2),
     b = heading(s.d + 4);
   const bend = Math.atan2(Math.sin(b - a), Math.cos(b - a)) / 6;
-  const push = clamp(bend * s.v * 0.4, 0.69);
+  const push = clamp((bend * s.v * 0.4) / spec.grip, 0.69);
   // Short re-entries need less lateral travel. Let a committed drift
   // compensate for some outward push only when steering into the bend.
   const steering = drift

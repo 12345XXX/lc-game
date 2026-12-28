@@ -1,0 +1,66 @@
+export const fleet = [
+  {
+    name: "大黄狗",
+    call: "SHIBA EXPRESS",
+    color: "#db7906",
+    style: "均衡",
+    acceleration: 14,
+    speed: 38,
+    grip: 1,
+    charge: 1,
+  },
+  {
+    name: "豆包 AI",
+    call: "DOUBAO AI",
+    color: "#387ff8",
+    style: "稳弯",
+    acceleration: 15,
+    speed: 37.3,
+    grip: 1.12,
+    charge: 0.96,
+  },
+  {
+    name: "赤焰号",
+    call: "RED COMET",
+    color: "#ec4229",
+    style: "极速",
+    acceleration: 12,
+    speed: 39.4,
+    grip: 0.955,
+    charge: 0.89,
+  },
+  {
+    name: "青竹号",
+    call: "BAMBOO",
+    color: "#138069",
+    style: "起步",
+    acceleration: 17,
+    speed: 37.2,
+    grip: 1.04,
+    charge: 1.03,
+  },
+  {
+    name: "夜航鲸",
+    call: "MIDNIGHT",
+    color: "#6740ba",
+    style: "集气",
+    acceleration: 13,
+    speed: 37.4,
+    grip: 0.98,
+    charge: 1.23,
+  },
+  {
+    name: "极地狐",
+    call: "POLAR FOX",
+    color: "#147898",
+    style: "巡航",
+    acceleration: 12.8,
+    speed: 38.8,
+    grip: 1.06,
+    charge: 0.86,
+  },
+];
+export const carIndex = (n: unknown) =>
+  typeof n === "number" && Number.isInteger(n) && n >= 0 && n < fleet.length
+    ? n
+    : 0;

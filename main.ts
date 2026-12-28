@@ -1,3 +1,4 @@
+import { fleet } from "./garage.ts";
 import { recordCrossing, standings, readResults } from "./results.ts";
 import { showHistory, finishRace, updateBoard } from "./scoreboard.ts";
 const trackName = "太阳宫街赛";
@@ -87,29 +88,45 @@ mesh(
   -0.232,
   0,
 );
-const cars = ["大黄狗", "豆包 AI", "赤焰号"],
-  subs = ["SHIBA EXPRESS", "DOUBAO AI", "RED COMET"];
+const cars = fleet.map((v) => v.name);
 let k = 0,
   models = cars.map((_, j) => kart(j));
 function select(n) {
-  k = (n + 3) % 3;
+  k = (n + fleet.length) % fleet.length;
+  const spec = fleet[k];
   models.forEach((v, i) => {
     studio.add(v);
     v.visible = i === k;
     $("list").children[i].className = i === k ? "on" : "";
   });
   $("caption").innerHTML =
-    cars[k] + "<small>0" + (k + 1) + "　/　" + subs[k] + "</small>";
+    cars[k] +
+    "<small>0" +
+    (k + 1) +
+    "　/　" +
+    spec.call +
+    "　·　" +
+    spec.style +
+    "</small>";
+  $("ratings").replaceChildren(
+    ...[
+      ["极速", Math.round(spec.speed * 3.6) + " km/h"],
+      ["加速", spec.acceleration + " m/s²"],
+      ["抓地", Math.round(spec.grip * 100) + "%"],
+      ["集气", Math.round(spec.charge * 100) + "%"],
+    ].map(([label, value]) => {
+      const item = document.createElement("div");
+      const score = document.createElement("b");
+      score.textContent = value;
+      item.append(label, score);
+      return item;
+    }),
+  );
 }
 cars.forEach((name, j) => {
   const btn = document.createElement("button");
   btn.innerHTML =
-    '<b style="background:' +
-    ["#ea8b09", "#387ff8", "#ec4229"][j] +
-    '">0' +
-    (j + 1) +
-    "</b>" +
-    name;
+    '<b style="background:' + fleet[j].color + '">0' + (j + 1) + "</b>" + name;
   btn.onclick = () => select(j);
   $("list").append(btn);
 });
@@ -195,8 +212,14 @@ window.onkeydown = (e) => {
   if (racing && !keys.has(e.code)) advanceTo(performance.now());
   keys.add(e.code);
   if (racing && !e.repeat) buffer.change(controls());
-  if (!racing && !sock && e.code.startsWith("Arrow"))
-    select(k + (e.code === "ArrowLeft" ? -1 : 1));
+  if (!racing && !sock && e.code.startsWith("Arrow")) {
+    e.preventDefault();
+    select(
+      k +
+        ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }[e.code] ??
+          0),
+    );
+  }
   if (e.code === "Space") e.preventDefault();
 };
 window.onkeyup = (e) => {
@@ -345,7 +368,7 @@ $("solo").onclick = () => {
   if (sock || racing) return;
   self = 0;
   tick = -180;
-  local = create();
+  local = create(0, k);
   players = [{ id: 0, car: k, s: local, time: 0, laps: [] }];
   addKart(players[0]);
   enterRace();
