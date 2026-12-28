@@ -379,3 +379,24 @@ button.skill:hover {
   background: #fff1;
   outline: 1px solid var(--c);
 }
+.bar {
+  position: relative;
+}
+.bar i {
+  position: absolute;
+  left: 4px;
+  max-width: calc(100% - 8px);
+  height: 19px;
+  background: #ef6248;
+}
+.right .bar i {
+  left: auto;
+  right: 4px;
+}
+.bar div {
+  position: relative;
+}
+.charged {
+  outline: 1px solid #ffdf64;
+  box-shadow: 0 0 10px #ffb82f84;
+}

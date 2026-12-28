@@ -563,7 +563,7 @@ export function drawFighter(
       c.scale(0.84, 0.69);
       c.translate(0, 107);
     }
-    if (p.flash > 3) c.filter = "brightness(1.45)";
+
     function leg(front: boolean) {
       const k = front ? 1 : -1,
         boot = front && kick ? ext : 0;
@@ -1166,6 +1166,285 @@ function backdrop() {
   c.restore();
   return layer;
 }
+function ring(
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  w: number,
+  start = 0,
+  length = Math.PI * 2,
+) {
+  c.strokeStyle = color;
+  c.lineWidth = w;
+  c.beginPath();
+  c.arc(x, y, r, start, start + length);
+  c.stroke();
+}
+function flare(x: number, y: number, r: number, color: string) {
+  const f = c.createRadialGradient(x, y, 0, x, y, r);
+  f.addColorStop(0, color + "c0");
+  f.addColorStop(0.55, color + "48");
+  f.addColorStop(1, color + "00");
+  c.fillStyle = f;
+  c.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function special(p: Player, q: Player) {
+  const { id, t, x, dir } = p,
+    { color: a, light: l } = roster[id];
+  const amount = Math.min(1, t / 4, (p.end - t) / 14);
+  c.save();
+  c.globalAlpha *= amount;
+  const gradient = c.createLinearGradient(0, 200, 0, 620);
+  gradient.addColorStop(0, "#12102310");
+  gradient.addColorStop(1, "#0b1229bc");
+  c.fillStyle = gradient;
+  c.fillRect(0, 0, 1280, 620);
+  // The directional effects never obscure the defensive cue at the feet.
+  group(x, 430, 0, () => {
+    c.scale(dir, 1);
+    flare(0, 22, 185, a);
+    if (t < 16) {
+      for (let j = 0; j < 18; j++) {
+        const ang = (j * Math.PI) / 9,
+          rad = 125 + (16 - t) * 12;
+        line(
+          Math.cos(ang) * rad,
+          Math.sin(ang) * rad,
+          Math.cos(ang) * (rad + 45),
+          Math.sin(ang) * (rad + 45),
+          j % 2 ? 2 : 4,
+          j % 2 ? l : a,
+        );
+      }
+    }
+    switch (id) {
+      case 0: {
+        const r = 92;
+        if (t > 34) break;
+        for (let k of [42, 139]) {
+          box(k - 5, -112, 12, 225, ink);
+          box(k, -107, 3, 214, a);
+          for (let j = 0; j < 9; j++)
+            line(k - 5, j * 24 - 107, k + 7, j * 24 - 84, 3, steel);
+        }
+        for (let j = 0; j < 3; j++) box(41, -108 + j * 85, 102, 5, steel);
+        if (t > 14 && t < 41) {
+          c.globalAlpha *= Math.min(1, (41 - t) / 18);
+          flare(r, 73, 115, "#ff7331");
+          for (let j = 0; j < 14; j++) {
+            const d = (t - 14) * 5;
+            oval(
+              r + (j % 2 ? 1 : -1) * d * (0.3 + j / 15),
+              91 - ((j * 71) % 30) - d * 0.23,
+              12 + d * 0.21,
+              9 + d * 0.22,
+              j % 2 ? "#ffdeac87" : "#b9bdd87a",
+            );
+          }
+        }
+        break;
+      }
+      case 1:
+        for (let j = 0; j < 3; j++)
+          group(
+            22 + j * 57,
+            -87 + (j % 2) * 126,
+            t * 0.17 * (j % 2 ? -1 : 1),
+            () => {
+              const r = j === 0 ? 72 : 41;
+              for (let k = 0; k < 10; k++) {
+                c.rotate(0.6283);
+                box(-6, r - 7, 13, 19, a);
+              }
+              ring(0, 0, r - 6, a, 13);
+              ring(0, 0, r - 18, l, 2);
+              ring(0, 0, 12, a, 6);
+            },
+          );
+        for (let k = 0; k < 8; k++) {
+          const y = -73 + k * 20;
+          box(((t * 23 + k * 41) % 300) - 135, y, 94, 3, "#ffde6980");
+        }
+        break;
+      case 2:
+        for (let j = 0; j < 3; j++) {
+          const y = j === 1 ? 64 : -29;
+          if (t < 8 + 14 * j) {
+            line(68, y, 820, y, 1, a);
+            for (let k = 0; k < 10; k++)
+              box(80 + k * 69, y - 2, 18, 4, "#c4ffffa0");
+          }
+        }
+        for (let j = 0; j < 4; j++)
+          ring(0, -32, 106 + j * 13, a, 2, t * 0.09 + j * 1.6, 1.9);
+        break;
+      case 3: {
+        // Winch, cable and hook spanning the grab distance.
+        box(0, 112, 124, 5, a);
+        if (t < 13)
+          for (let j = 0; j < 4; j++) box(7 + j * 31, 103, 16, 5, white);
+        break;
+      }
+      case 4: {
+        const u = (q.x - x) * dir;
+        for (let j = 0; j < 9; j++)
+          box(-j * 46, -101 + ((t * 7 + j * 23) % 202), -90, 4, a + "90");
+        for (let dx of [-1, 1])
+          for (let dy of [-1, 1]) {
+            line(u + dx * 75, dy * 109, u + dx * 50, dy * 109, 4, l);
+            line(u + dx * 75, dy * 109, u + dx * 75, dy * 83, 4, l);
+          }
+        ring(u, -14, 62, a, 2);
+        ring(u, -14, 72, l, 2, t * 0.13, 1.5);
+        break;
+      }
+      case 5:
+        for (let j = 0; j < 6; j++) {
+          const r = 45 + ((t * 8 + j * 50) % 272);
+          ring(0, 10, r, j % 2 ? a : l, j % 2 ? 4 : 2, t * 0.05 + j * 2.1, 1.9);
+        }
+        for (let k = -23; k <= 23; k++) {
+          const h = 9 + (1 + sin(t * 0.42 + k * 0.84)) * 22;
+          box(k * 13, 113 - h, 7, h, k % 2 ? a : l);
+        }
+        break;
+      case 6:
+        for (let j = 0; j < 2; j++)
+          group(38 + j * 63, 0, 0, () => {
+            c.scale(0.31, 1);
+            for (let k = 0; k < 5; k++)
+              ring(
+                0,
+                0,
+                110 + k * 6,
+                k % 2 ? a : l,
+                3,
+                j * 3 + k + t * 0.08,
+                2.2,
+              );
+          });
+        for (let k = 0; k < 19; k++) {
+          const u = ((t * 7 + k * 63) % 320) - 65,
+            y = k * 14 - 130;
+          box(u, y, k % 3 ? 7 : 24, 3, a);
+          box(u + 12, y, 6, 3, l);
+        }
+        break;
+      case 7:
+        for (let j = 0; j < 3; j++) {
+          const u = 108 + 147 * j,
+            eta = 9 + 9 * j - t;
+          if (eta > 0) {
+            oval(u, 113, 76, 9, "#ff752d67");
+            box(u - 72, 111, 144, 4, a);
+            box(u - 72, 111, (144 * eta) / 27, 4, l);
+          } else flare(u, 68, 139, "#ff6b24");
+        }
+        for (let j = 0; j < 43; j++) {
+          const h = (t * 7 + 43 * j) % 240;
+          line(
+            10 + j * 9,
+            h * -1 + 116,
+            20 + j * 9,
+            h * -1 + 102,
+            2,
+            j % 2 ? a : l,
+          );
+        }
+        break;
+      case 8:
+        for (let j = -10; j <= 10; j++) box(j * 64, -241, 1, 350, "#ff76c056");
+        for (let j = 0; j < 8; j++)
+          box(-740, 109 - j * 48, 1640, 1, "#ff76c056");
+        for (let j = 0; j < 18; j++) {
+          const start = -140 + j * 41,
+            price = (n: number) => 76 + sin(n * 2.4 - t * 0.12) * 40 - 10 * n;
+          line(start, price(j), start + 41, price(j + 1), 4, l);
+        }
+        break;
+    }
+  });
+  c.restore();
+}
+function impactBurst(
+  x: number,
+  y: number,
+  r: number,
+  age: number,
+  blocked: boolean,
+  a: string,
+  sign: number,
+) {
+  const u = Math.min(1, age / (r > 100 ? 20 : 13));
+  group(x, y, 0, () => {
+    c.scale(sign, 1);
+    c.globalAlpha *= 1 - u;
+    if (blocked) {
+      for (let n = 0; n < 3; n++)
+        ring(
+          42,
+          0,
+          51 + u * 43 + n * 8,
+          n % 2 ? white : "#59eafa",
+          n === 0 ? 6 : 2,
+          2.08,
+          2.12,
+        );
+      flare(4, 0, 64, "#82ddff");
+      return;
+    }
+    flare(0, 0, r * 0.92, a);
+    ring(0, 0, r * (0.21 + 0.75 * u), white, (1 - u) * 3);
+    for (let j = 0; j < 17; j++) {
+      const theta = j * 2.398 + 0.22,
+        d = r * (0.4 + Math.abs(sin(j * 7)) * 0.62),
+        h = (0.3 + u) * d;
+      group(
+        h * Math.cos(theta) + r * u * 0.6,
+        h * Math.sin(theta) + u * u * 44,
+        theta,
+        () => {
+          poly(
+            j % 3 === 0 ? a : j % 3 === 1 ? white : "#ffb431",
+            0,
+            0,
+            -3,
+            0,
+            3,
+            d * (1 - u) * 0.78,
+            0,
+          );
+        },
+      );
+    }
+    group(0, 0, -0.26, () => {
+      c.scale(1 - u, 1 - u);
+      poly(
+        "#fff8c7",
+        0,
+        -r,
+        -4,
+        -12,
+        -13,
+        -29,
+        -r * 0.66,
+        6,
+        -15,
+        r * 1.4,
+        0,
+        18,
+        11,
+        31,
+        r * 0.55,
+        -9,
+        12,
+      );
+      oval(0, 0, 14, 14, white);
+    });
+  });
+}
+
 let bg: HTMLCanvasElement;
 export function scene(ctx: C, g: Game, boxes = false) {
   bg ??= backdrop();
@@ -1179,19 +1458,22 @@ export function scene(ctx: C, g: Game, boxes = false) {
     c.scale(1 + r * 0.003, 1 + r * 0.003);
     c.translate(-640, -360);
   }
+  // Scale about the fighters, clamped so the camera never uncovers the canvas.
+  const [left, right] = g.p;
+  const z =
+    1 +
+    Math.max(0, Math.min(0.22, (750 - Math.abs(left.x - right.x)) * 0.00047));
+  const center = Math.max(
+    640 / z,
+    Math.min(1280 - 640 / z, (left.x + right.x) / 2),
+  );
+  c.translate(640, 393);
+  c.scale(z, z);
+  c.translate(-center, -393);
   c.drawImage(bg, 0, 0);
-  const ult = g.p.find((p) => p.move === 16 && p.t < 45);
-  if (ult) {
-    box(0, 0, 1280, 720, "#080b23a8");
-    for (let j = 0; j < 14; j++)
-      box(
-        ((j * 123 + g.tick * 24) % 1500) - 210,
-        125 + j * 30,
-        170,
-        3,
-        roster[ult.id].color + "45",
-      );
-  }
+  g.p.forEach((p, i) => {
+    if (p.move === 16 && !g.ko) special(p, g.p[1 - i]);
+  });
   for (const p of g.p) {
     const a = roster[p.id].color;
     oval(p.x, 549, 83 - p.y * 0.13, 13, ink + "99");
@@ -1201,7 +1483,7 @@ export function scene(ctx: C, g: Game, boxes = false) {
       drawFighter(c, { ...p, x: p.x - p.dir * 45 }, g.tick);
       c.restore();
     }
-    if (p.move === 16 && p.id === 0 && p.t <= 23)
+    if (!g.ko && p.move === 16 && p.id === 0 && p.t <= 23)
       rocket(p.x + p.dir * 91, 541 - Math.max(0, p.t - 15) * 71, -1.57, 1.3);
     const won = g.ko && p.hp > g.p[1 - g.p.indexOf(p)].hp;
     drawFighter(
@@ -1222,6 +1504,18 @@ export function scene(ctx: C, g: Game, boxes = false) {
       1,
       won,
     );
+    if (p.move === 16 && p.id === 3 && p.t < 24 && !g.ko) {
+      const lift = -22 * Math.min(10, Math.abs(p.t - 12));
+      group(p.x + 95 * p.dir, 314 + lift, 0, () => {
+        line(0, -250, 0, 0, 6, ink);
+        line(1, -250, 1, 0, 2, white);
+        box(-27, -22, 54, 25, ink);
+        for (let j = -2; j <= 1; j++)
+          line(j * 12 + 4, -17, j * 12, -2, 7, "#ffd052");
+        ring(0, 14, 15, "#e2ebff", 8, -1.57, 4.96);
+      });
+    }
+    if (p.flash > 3 && !g.ko) flare(p.x, 548 - p.y - 115, 84, "#ff9443");
     if (p.guard && p.stun)
       oval(p.x + p.dir * 43, 548 - (p.low ? 70 : 125), 19, 70, "#7aefff99");
     if (p.move === 14 && [3, 5].includes(p.id))
@@ -1257,12 +1551,22 @@ export function scene(ctx: C, g: Game, boxes = false) {
         oval(x, 547, e.r, 13, "#ff563477");
         box(x - e.r, 543, e.r * 2, 5, white);
         box(x - e.r, 543, (e.r * 2 * delay) / 30, 5, "#ff5838");
+        group(x, 539, 0, () => {
+          c.scale(1, 0.24);
+          ring(0, 0, e.r, white, 4);
+          ring(0, 0, e.r + delay * 2, a, 6);
+        });
         label("▼  " + delay, x, 506, 20, white);
+        if (kind === "target") {
+          box(x - 1, 180, 2, 340, "#ff915299");
+          ring(x, 425, 29 + delay * 1.5, white, 2, age + delay * 0.12, 4.9);
+        }
         if (kind === "target" && delay < 13)
           rocket(x, 465 - delay * 52, 1.57, 1.6);
       } else if (kind === "target") burst(x, 540, 156, age);
       else {
-        box(x - 24, 216, 48, 332, age % 2 ? a : white);
+        box(x - 24, 216, 48, 332, a);
+        box(x - 17, 221, 8, 327, white);
         box(x - 4, 157, 8, 400, a);
         label("▲ 10%", x, 155, 19, white);
       }
@@ -1271,7 +1575,15 @@ export function scene(ctx: C, g: Game, boxes = false) {
     if (kind === "missile") rocket(x, y, e.v > 0 ? 0 : Math.PI, 0.77);
     else if (kind === "clone") {
       c.save();
-      c.globalAlpha = 0.65;
+      c.globalAlpha = 0.74;
+      for (let j = 0; j < 13; j++)
+        box(
+          x,
+          y - 95 + j * 15,
+          -Math.sign(e.v) * (60 + 40 * sin(j + age)),
+          3,
+          a,
+        );
       drawFighter(
         c,
         { ...p, x, y: 0, dir: e.v > 0 ? 1 : -1, move: 2, t: 11, end: 28 },
@@ -1281,6 +1593,18 @@ export function scene(ctx: C, g: Game, boxes = false) {
       for (let j = 0; j < 9; j++)
         box(x - 55, y - 108 + 24 * j, 119, 4, a + "aa");
     } else if (kind === "swarm" || kind === "drone") {
+      if (e.v) {
+        box(x, y, -Math.sign(e.v) * 131, 4, a);
+        flare(x, y, 55, a);
+      }
+      if (kind === "swarm")
+        for (const dy of [-1, 1]) {
+          const u = x - Math.sign(e.v) * 49,
+            v = y + dy * 33;
+          line(u - 19, v - 4, u + 19, v - 4, 4, a);
+          oval(u, v, 13, 9, steel, 2);
+          oval(u, v, 6, 4, a);
+        }
       for (const d of [-1, 1]) {
         line(x, y, x + 34 * d, y - 10, 7, ink);
         oval(x + 34 * d, y - 13, 21, 3, a);
@@ -1289,36 +1613,33 @@ export function scene(ctx: C, g: Game, boxes = false) {
       oval(x, y + 1, 9, 8, ink);
       oval(x, y, 6, 5, a);
     } else if (kind === "spark" || kind === "block")
-      burst(
-        x,
-        y,
-        kind === "block" ? 50 : 91,
-        age,
-        kind === "block" ? "#51e5ff" : "#ff8632",
-      );
+      impactBurst(x, y, e.r, age, kind === "block", a, p.dir);
     else if (kind === "flame" || kind === "fire") {
+      flare(x, 504, 101, "#ff621a");
       for (let j = -3; j <= 3; j++) {
-        const h = (kind === "fire" ? 53 : 162) * (1 + sin(age + j) * 0.28);
-        poly(
-          a,
-          0,
-          x + j * 19 - 17,
-          548,
-          x + j * 19 + 16,
-          548,
-          x + j * 19 + 21,
-          548 - h,
-        );
-        poly(
-          "#ffec77",
-          0,
-          x + j * 19 - 9,
-          548,
-          x + j * 19 + 13,
-          548,
-          x + j * 19 + 11,
-          548 - h * 0.7,
-        );
+        const h =
+          (kind === "fire" ? 55 : 139) *
+          (1 + sin(age * 0.65 + j * 2) * 0.23) *
+          (1 - 0.07 * Math.abs(j));
+        const wobble = sin(j + age * 0.45) * 20;
+        group(x + j * 20, 548, 0, () => {
+          for (let k = 0; k < 3; k++) {
+            const z = 1 - k * 0.31;
+            c.beginPath();
+            c.moveTo(-26 * z, 0);
+            c.bezierCurveTo(
+              -57 * z,
+              -h * 0.39 * z,
+              18 * z,
+              -h * 0.4 * z,
+              wobble,
+              -h * z,
+            );
+            c.quadraticCurveTo(wobble + 48 * z, -h * 0.39 * z, 21 * z, 0);
+            paint(["#f33920", "#ff932d", "#fff99e"][k], 0);
+          }
+          oval(wobble, -h - 12, 3, 6, j % 2 ? "#ffdc52" : "#fffce3");
+        });
       }
     } else if (kind === "card" || kind === "blade")
       group(x, y, age * 0.34, () => {
@@ -1334,6 +1655,25 @@ export function scene(ctx: C, g: Game, boxes = false) {
       c.strokeStyle = a;
       c.stroke();
     }
+  }
+  if (g.tick - g.impact.at < 22 && g.serial > 0) {
+    const e = g.impact,
+      t = g.tick - e.at;
+    c.save();
+    c.globalAlpha = Math.min(1, (22 - t) / 7);
+    const x = Math.max(80, Math.min(1200, e.x + g.p[e.side].dir * 64));
+    const y = Math.max(175, Math.min(387, 508 - e.y)) - t * 1.9;
+    c.shadowColor = ink;
+    c.shadowBlur = 5;
+    c.shadowOffsetY = 3;
+    label(
+      e.blocked ? "GUARD" : "−" + e.damage,
+      x,
+      y,
+      e.blocked ? 20 : 22 + e.force * 5,
+      e.blocked ? "#98fcff" : white,
+    );
+    c.restore();
   }
   function burst(
     x: number,

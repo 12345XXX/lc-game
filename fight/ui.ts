@@ -1,3 +1,4 @@
+import { FightAudio } from "./audio.ts";
 import style from "./style.css?inline";
 import {
   roster,
@@ -56,29 +57,10 @@ export function openFight(exit: () => void) {
     acc = 0,
     over = false,
     anim = 0;
-  let sound: AudioContext,
-    muted = false,
-    record = false,
+  const sound = new FightAudio();
+  let record = false,
     tape: number[] = [],
     play = 0;
-  function beep(freq: number, vol = 0.045, time = 0.1) {
-    if (muted || !window.AudioContext) return;
-    sound ??= new AudioContext();
-    const o = sound.createOscillator(),
-      v = sound.createGain();
-    o.type = "triangle";
-    o.frequency.value = freq;
-    o.frequency.exponentialRampToValueAtTime(
-      freq * 0.22,
-      sound.currentTime + time,
-    );
-    v.gain.value = vol;
-    v.gain.exponentialRampToValueAtTime(0.001, sound.currentTime + time);
-    o.connect(v);
-    v.connect(sound.destination);
-    o.start();
-    o.stop(sound.currentTime + time);
-  }
   function closeNet() {
     const old = socket;
     socket = null;
@@ -91,7 +73,7 @@ export function openFight(exit: () => void) {
     cancelAnimationFrame(anim);
     stop.abort();
     closeNet();
-    sound?.close();
+    sound.close();
     shell.remove();
     exit();
   }
@@ -126,7 +108,7 @@ export function openFight(exit: () => void) {
         const j = team.indexOf(i);
         if (j >= 0) team[j] = team[slot];
         team[slot] = view = i;
-        beep(520);
+        sound.click(520);
         refresh();
       };
     });
@@ -197,6 +179,7 @@ export function openFight(exit: () => void) {
     });
   }
   function online(pin: string) {
+    sound.unlock();
     if (socket) {
       closeNet();
       $("hostFight").textContent = "开房";
@@ -231,6 +214,7 @@ export function openFight(exit: () => void) {
       if (mode !== "online") start("online");
       g = m.game;
       confirmed = g.winner >= 0;
+      sound.observe(g);
       pending = pending.filter(([n]) => n > m.ack);
       for (const [, k] of pending) {
         const inputs = g.p.map((p) => p.prev);
@@ -253,6 +237,8 @@ export function openFight(exit: () => void) {
   function start(which: string) {
     if (which !== "online") closeNet();
     confirmed = false;
+    sound.reset();
+    lastRound = 0;
     mode = which;
     paused = boxes = reverse = over = stepOnce = record = guard = false;
     tape = [];
@@ -298,12 +284,15 @@ export function openFight(exit: () => void) {
       };
     } else
       $("audio").onclick = () => {
-        muted = !muted;
-        $("audio").textContent = muted ? "已静音" : "音效";
+        sound.muted = !sound.muted;
+        sound.unlock();
+        $("audio").textContent = sound.muted ? "已静音" : "音效";
       };
-    beep(400);
+    if ($("audio")) $("audio").textContent = sound.muted ? "已静音" : "音效";
+    sound.click(400);
   }
   function resetLab() {
+    sound.reset();
     g = match([view], [g.p[1].id], true);
     g.p[0].x = reverse ? 770 : 510;
     g.p[1].x = 1280 - g.p[0].x;
@@ -387,7 +376,7 @@ export function openFight(exit: () => void) {
   function update() {
     let k = held | edges;
     edges = 0;
-    const serial = g.serial;
+
     if (mode === "online") {
       if (g.winner >= 0) return;
       if (socket.readyState !== 1) return;
@@ -410,7 +399,7 @@ export function openFight(exit: () => void) {
       }
       step(g, [k, enemy]);
     }
-    if (g.serial !== serial) beep(g.freeze > 4 ? 154 : 276, 0.14, 0.13);
+    sound.observe(g, mode !== "online");
   }
   function html(id: string, value: string) {
     const el = $(id);
@@ -419,8 +408,18 @@ export function openFight(exit: () => void) {
       el.dataset.v = value;
     }
   }
+  let lastRound = 0;
+  const delayed = [1000, 1000];
   function hud() {
+    if (g.round !== lastRound) {
+      delayed[0] = g.p[0].hp;
+      delayed[1] = g.p[1].hp;
+      lastRound = g.round;
+    }
+
     g.p.forEach((p, i) => {
+      if (!g.freeze && !paused && g.tick - g.impact.at > 10)
+        delayed[i] = Math.max(p.hp, delayed[i] - 12);
       const r = roster[p.id],
         tag =
           i === side
@@ -437,7 +436,7 @@ export function openFight(exit: () => void) {
             .slice(1)
             .map((n) => roster[n].name)
             .join("　/　") || (g.training ? "自由练习" : "最后一人")
-        }</span></div><div class="bar"><div style="width:${p.hp / 10}%;--c:${r.color}"></div></div><div class="row"><div class="meter" style="--e:${p.energy / 3}%"></div><b style="font-size:15px">${p.hp} HP</b></div><div class="call">${p.combo > 1 ? p.combo + " HIT　" : ""}${p.callTime ? p.call : ""}</div>`,
+        }</span></div><div class="bar"><i style="width:${Math.max(delayed[i], p.hp) / 10}%"></i><div style="width:${p.hp / 10}%;--c:${r.color}"></div></div><div class="row"><div class="meter ${p.energy >= 200 ? "charged" : ""}" style="--e:${p.energy / 3}%"></div><b style="font-size:15px">${p.hp} HP</b></div><div class="call">${p.combo > 1 ? p.combo + " HIT　" : ""}${p.callTime ? p.call : ""}</div>`,
       );
     });
     html(
