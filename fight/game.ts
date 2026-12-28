@@ -256,6 +256,15 @@ export function match(a: number[], b: number[], training = false) {
     fx: [] as Effect[],
     training,
     serial: 0,
+    impact: {
+      side: 0,
+      force: 0,
+      damage: 0,
+      x: 0,
+      y: 0,
+      at: -100,
+      blocked: false,
+    },
   };
 }
 export type Game = ReturnType<typeof match>;
@@ -362,6 +371,7 @@ function move(p: Player, taps: number) {
     return;
   }
   if (p.stun) {
+    p.low = p.guard === 2;
     p.stun--;
     return;
   }
@@ -486,8 +496,33 @@ function strike(
   q.dash = 0;
   q.stun = block ? 9 : amount >= 80 ? 22 : 16;
   q.flash = block ? 0 : 6;
+  const chainHit = p.combo > 0 && p.move === 16;
+  const force = block ? 0 : knock || amount >= 150 ? 3 : amount >= 80 ? 2 : 1;
+  const direction = q.x >= p.x ? 1 : -1;
   q.push =
-    (q.x >= p.x ? 1 : -1) * (block ? 5 : knock ? 19 : amount >= 80 ? 7 : 3);
+    direction *
+    (block
+      ? 4
+      : knock
+        ? 19
+        : chainHit
+          ? 3
+          : force === 2
+            ? 7
+            : force === 3
+              ? 9
+              : 2.6);
+  if (direct && (q.x <= 65 || q.x >= 1215))
+    p.push = -direction * (block ? 5 : knock ? 8 : 2);
+  g.impact = {
+    side: i,
+    force,
+    damage: dmg,
+    x,
+    y,
+    at: g.tick,
+    blocked: !!block,
+  };
   if (!block) {
     q.move = -1;
     q.hit = false;
@@ -503,9 +538,21 @@ function strike(
   }
   energy(q, block ? 5 : 12);
   if (p.move !== 16) energy(p, block ? 6 : amount > 75 ? 30 : 19);
-  g.freeze = Math.max(g.freeze, block ? 2 : amount >= 80 ? 6 : 3);
+  // Don't accumulate full heavy hit stops on each beat of a flurry.
+  const hold = chainHit && !knock ? 2 : [2, 3, 5, 8][force];
+  g.freeze = Math.max(g.freeze, hold);
   g.serial++;
-  effect(g, i, block ? "block" : "spark", x, y);
+  effect(
+    g,
+    i,
+    block ? "block" : "spark",
+    x,
+    y,
+    0,
+    0,
+    force === 3 ? 20 : 13,
+    [49, 62, 90, 128][force],
+  );
   return true;
 }
 function attack(g: Game, i: number) {
@@ -738,7 +785,7 @@ function attack(g: Game, i: number) {
   ) {
     if (strike(g, i, q.x - f * 22, y, dmg, level, true, down)) {
       p.contact = true;
-      if (level === "throw") q.push = f * 23;
+      if (level === "throw" && q.down) q.push = f * 23;
     }
   }
 }
@@ -762,6 +809,7 @@ function roundEnd(g: Game) {
     energy: old.energy,
   }));
   g.fx = [];
+  g.freeze = 0;
   g.round++;
   g.time = 3600;
   g.ko = false;
@@ -771,6 +819,10 @@ export function step(g: Game, keys: number[]) {
   if (g.winner >= 0) return;
   g.tick++;
   if (g.pause) {
+    if (g.ko) {
+      g.freeze = Math.max(0, g.freeze - 1);
+      g.fx = g.fx.filter((e) => ++e.age < e.life && !e.delay);
+    }
     if (!--g.pause && g.ko) roundEnd(g);
     return;
   }

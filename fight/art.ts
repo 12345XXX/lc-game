@@ -1,3 +1,4 @@
+import { pose } from "./pose.ts";
 import { roster, stats, height, type Player, type Game } from "./game.ts";
 type C = CanvasRenderingContext2D;
 const ink = "#101429",
@@ -171,10 +172,15 @@ function head(id: number, a: string, l: string, t: number) {
     oval(-22, 6, 13, 15, deep, 4);
     oval(-22, 6, 7, 8, a);
     line(-29, -20, -32, -40, 4, ink);
-    oval(-32, -40, 3, 3, a);
+    oval(-32, -40, 4, 4, a, 1);
+    poly("#fff2cc", 0, 0, -12, 9, -18, 5, -9, -3, -6);
+    line(-25, 7, -21, 2, 2, l);
+    for (let i = 0; i < 3; i++) line(1 + i * 5, 27, 3 + i * 5, 23, 1.6, ink);
+    line(21, -12, 29, -12, 2, white);
+    line(25, -16, 25, -8, 2, white);
     return;
   }
-  if ([2, 4, 6].includes(id)) {
+  if (id === 4) {
     poly(
       hair,
       4,
@@ -228,46 +234,243 @@ function head(id: number, a: string, l: string, t: number) {
   oval(18, 0, 3, 4, ink);
   line(6, -7, 23, -5, 3, ink);
   line(16, 16, 24, 14, 2, ink);
-  poly(
-    hair,
-    4,
-    -16,
-    1,
-    -32,
-    -10,
-    -24,
-    -16,
-    -43,
-    -30,
-    -22,
-    -28,
-    -32,
-    -42,
-    -4,
-    -36,
-    18,
-    -42,
-    37,
-    -25,
-    24,
-    -12,
-    6,
-    -17,
-    -6,
-    -6,
-    -4,
-    -18,
-  );
-  poly("#ffffff52", 0, -28, -27, 8, -32, 25, -25, 3, -28);
+  // Different silhouettes read even at card size.
+  poly("#fff0c550", 0, 8, 7, 24, 5, 28, 11, 22, 9);
+  line(9, 16, 15, 17, 1.3, "#884240");
+  oval(19, -1.5, 1.1, 1.1, white);
+  if (id === 1) {
+    poly(
+      hair,
+      4,
+      -15,
+      1,
+      -38,
+      -5,
+      -26,
+      -11,
+      -50,
+      -30,
+      -23,
+      -26,
+      -42,
+      -47,
+      -15,
+      -36,
+      -22,
+      -56,
+      3,
+      -41,
+      12,
+      -53,
+      37,
+      -22,
+      12,
+      -13,
+      -5,
+      -15,
+    );
+    poly("#ff8841", 0, -35, -39, -8, -30, -15, -47, 18, -26, -13, -24);
+    for (let j = 0; j < 4; j++)
+      line(-3 + j * 4, 18 + j, 0 + j * 4, 15 + j, 1.5, ink);
+  } else if (id === 2) {
+    oval(-33, -28, 20, 21, white, 4);
+    oval(-34, -28, 13, 13, steel, 2);
+    poly(
+      white,
+      4,
+      -18,
+      1,
+      -31,
+      -6,
+      -34,
+      -27,
+      -9,
+      -46,
+      16,
+      -42,
+      37,
+      -24,
+      37,
+      -14,
+      20,
+      -20,
+      27,
+      -8,
+      4,
+      -19,
+      -7,
+      -8,
+      -9,
+      5,
+      -20,
+      19,
+    );
+    poly("#77cddd", 0, -28, -13, -24, -28, -17, -14, 4, -30, -10, -9, -18, 8);
+    line(-12, 8, -13, 18, 3, a);
+    oval(-12, 22, 4, 5, a, 1);
+  } else if (id === 5) {
+    for (let j = 0; j < 6; j++)
+      group(
+        -23 + j * 9,
+        -20 - Math.sin(j * 0.57) * 10,
+        -0.65 + j * 0.08,
+        () => {
+          poly(hair, 2, -6, 6, -11, -18, 0, -26, 8, -20, 5, 6);
+          line(-6, -12, -1, -19, 3, a);
+        },
+      );
+    poly("#594079", 2, -32, 2, -34, -20, -4, -15, 2, -9, -13, -5, -11, 3);
+    line(6, 12, 15, 11, 2, ink);
+    poly(ink, 0, 4, 21, 21, 25, 12, 32, 6, 28);
+  } else if (id === 6) {
+    poly(
+      ink,
+      3,
+      -30,
+      22,
+      -39,
+      28,
+      -32,
+      -19,
+      -21,
+      -33,
+      4,
+      -41,
+      26,
+      -30,
+      34,
+      -11,
+      14,
+      -13,
+      9,
+      -21,
+      7,
+      -11,
+      -4,
+      -10,
+      -3,
+      19,
+      -13,
+      34,
+      -14,
+      18,
+    );
+    poly("#23646a", 0, -30, -14, -21, -29, 12, -36, -5, -27, -18, 6);
+    line(-27, -22, -15, -30, 3, a);
+    line(-12, -31, 4, -33, 2, a);
+    poly(a, 0, 1, -13, 8, -24, 6, -13);
+  } else if (id === 8) {
+    poly(
+      "#ded1b9",
+      4,
+      -21,
+      6,
+      -40,
+      -17,
+      -25,
+      -15,
+      -49,
+      -33,
+      -15,
+      -31,
+      -28,
+      -48,
+      -1,
+      -37,
+      23,
+      -40,
+      34,
+      -29,
+      24,
+      -16,
+      7,
+      -23,
+      -8,
+      -17,
+      -8,
+      1,
+    );
+    poly(
+      white,
+      0,
+      -33,
+      -29,
+      -7,
+      -27,
+      -17,
+      -40,
+      1,
+      -33,
+      22,
+      -37,
+      29,
+      -28,
+      7,
+      -30,
+      -8,
+      -23,
+    );
+    line(-17, -13, 0, -18, 2, steel);
+    line(-14, -9, -6, -12, 2, steel);
+    line(5, 18, 10, 12, 1, "#6f4249");
+  } else {
+    poly(
+      hair,
+      4,
+      -16,
+      1,
+      -32,
+      -10,
+      -24,
+      -16,
+      -43,
+      -30,
+      -22,
+      -28,
+      -32,
+      -42,
+      -4,
+      -36,
+      18,
+      -42,
+      37,
+      -25,
+      24,
+      -12,
+      6,
+      -17,
+      -6,
+      -6,
+      -4,
+      -18,
+    );
+    poly("#ffffff52", 0, -28, -27, 8, -32, 25, -25, 3, -28);
+  }
+  if (id === 4) {
+    poly("#fa906d", 0, -23, -20, -14, -37, 10, -29, -12, -28);
+    line(7, -5, 2, -9, 2, ink);
+    oval(-11, 12, 4, 4, l, 1);
+    poly(white, 1, 10, 14, 26, 13, 17, 20);
+  }
   if (id === 1 || id === 4 || id === 7) {
     poly(a, 3, -29, -19, 22, -23, 30, -13, -26, -7);
     poly(a, 3, -26, -16, -75, -26 + 8 * sin(t), -57, -14, -83, 1, -24, -9);
   }
-  if (id === 1 || id === 8 || id === 2) {
+  if (id === 8) {
+    line(-13, -6, 29, -4, 2, l);
+    oval(18, 0, 11, 10, ink, 2);
+    oval(18, 0, 8, 7, "#74234d");
+    line(11, 2, 18, -6, 2, a);
+    line(16, 5, 23, -3, 1, white);
+  } else if (id === 1 || id === 2) {
     poly(ink, 2, -13, -7, 32, -11, 28, 4, 11, 9, 5, -1, -13, -2);
     poly(a, 0, 9, -6, 30, -9, 17, 4, 12, 4);
   }
-  if (id === 2) line(-23, -6, -38, -47, 3, ink);
+  if (id === 2) {
+    line(-23, -6, -38, -47, 3, ink);
+    oval(-38, -47, 4, 4, a, 2);
+    line(17, -6, 9, 4, 2, white);
+  }
   if (id === 3) {
     poly(
       a,
@@ -302,11 +505,18 @@ function head(id: number, a: string, l: string, t: number) {
   if (id === 6) {
     poly(a, 0, 6, 7, 20, 12, 8, 11);
     poly(a, 3, -21, -16, -31, -52, -14, -32);
+    line(-19, 1, -13, -3, 2, l);
+    line(-14, 9, -8, 2, 2, l);
   }
   if (id === 7) {
     poly(white, 4, -25, -23, -38, -47, -9, -56, 24, -51, 26, -22);
+    for (let j = 0; j < 3; j++)
+      oval(j * 21 - 26, -49 - (1 - Math.abs(j - 1)) * 9, 19, 18, white, 3);
     for (let j = -1; j < 2; j++)
       oval(j * 21 - 5, -49 - (1 - Math.abs(j)) * 9, 18, 17, white);
+    box(-25, -35, 51, 9, white);
+    line(-16, -45, -11, -26, 2, "#b7b4c4");
+    line(8, -46, 7, -28, 2, "#b7b4c4");
     poly(ink, 0, 4, 9, 18, 10, 28, 8, 34, 15, 19, 14, 9, 18, -1, 16);
   }
 }
@@ -334,53 +544,49 @@ export function drawFighter(
   ][id];
   const broad = id === 3 || id === 7,
     slim = [2, 4, 6].includes(id);
-  const [s, n] = stats(m),
-    swing =
-      m < 0 ? 0 : Math.max(0, Math.min(1, (t - s + 5) / 5, (p.end - t) / 7)),
-    multi = (m === 16 && [1, 4, 5].includes(id)) || (m === 13 && id === 1);
-  const ext =
-    m === 18 ? 0 : multi ? swing * (0.5 + 0.5 * sin(t * 0.98)) : swing;
-  const kick =
-    (m >= 0 && m < 12 && m % 2 === 1) ||
-    (m === 12 && (id === 2 || id === 4)) ||
-    (m === 14 && (id === 1 || id === 4)) ||
-    (m === 16 && id === 4);
+  const { bx, by, hip, lean, wind, ext, arc, kick, hurt, run, fallen, heavy } =
+    pose(p, tick);
   const upper = m === 6 || m === 15,
     superMove = m === 16,
     cast = superMove && [0, 2, 6, 7, 8].includes(id);
-  const lean = p.stun && !p.guard ? -21 : p.guard ? -9 : p.walk ? 10 : 0;
-  const bob = sin(t0) * 3,
-    low = p.low ? 47 : p.land ? 18 : 0,
-    hip = -103 + low + bob;
-  const shoulder = hip - 64 + low * 0.16,
-    run = p.walk && !p.y ? sin(0.27 * tick) * p.walk * dir : 0;
-  const bx = lean + ext * (kick ? -21 : upper ? 4 : 21),
-    by = shoulder + (p.stun ? 8 : 0);
   group(p.x, 548 - p.y, 0, () => {
     c.scale(dir * scale, scale);
     c.lineJoin = "round";
     c.lineCap = "round";
-    if (p.down || (!p.hp && !win)) {
-      c.translate(-73, -17);
-      c.rotate(1.49);
+    if (fallen || (!p.hp && !win)) {
+      const f = !p.hp ? 1 : fallen;
+      c.translate(91 * f, -36 * f - 32 * sin(f * Math.PI));
+      c.rotate(-1.53 * f);
     } else if (m === 18) {
       c.translate(0, -76);
       c.rotate((t / 25) * Math.PI * 2);
       c.scale(0.84, 0.69);
       c.translate(0, 107);
     }
-    if (p.flash > 3) c.globalAlpha *= 0.72;
+    if (p.flash > 3) c.filter = "brightness(1.45)";
     function leg(front: boolean) {
       const k = front ? 1 : -1,
         boot = front && kick ? ext : 0;
       const footX =
-        (k * 46 + run * k * 32) * (1 - boot) + boot * (m === 9 ? 95 : 157);
+        (k * (broad ? 53 : 43) +
+          run * k * 37 +
+          (front ? -wind * 14 : wind * 8)) *
+          (1 - boot) +
+        boot * (m === 9 ? 95 : 157);
       const footY =
-        (-13 - (p.y ? (front ? 36 : 15) : Math.max(0, -k * run) * 34)) *
+        (-13 -
+          (p.y ? (front ? 48 : 19) : Math.max(0, -k * run) * 33) -
+          (front && kick ? wind * 35 : 0)) *
           (1 - boot) -
         boot * (p.low ? 25 : m === 3 ? 115 : m === 11 ? 49 : 91);
-      const kneeX = (k * 22 + 17 + run * k * 30) * (1 - boot) + boot * 83,
-        kneeY = (hip + footY) / 2 - boot * 23;
+      const kneeX =
+          (k * 22 + 21 + run * k * 30 + (front ? wind * 13 : 0)) * (1 - boot) +
+          boot * 83,
+        kneeY =
+          (hip + footY) / 2 -
+          boot * 17 -
+          (front && kick ? wind * 31 : 0) -
+          (p.y ? 14 : 0);
       limb(
         0,
         hip,
@@ -418,13 +624,31 @@ export function drawFighter(
           ? reach
           : 0;
       const high = upper || win || (cast && id !== 6 && id !== 8);
-      const dx = p.guard ? (front ? 44 : 26) : front ? 65 : 12;
-      const dy = p.guard ? -45 : front ? -13 + sin(t0) * 5 : -29;
+      const dx = p.guard
+        ? front
+          ? 44
+          : 26
+        : front
+          ? [63, 58, 69, 52, 72, 66, 79, 58, 62][id] -
+            wind * 33 +
+            hurt * 14 +
+            run * 12
+          : 12;
+      const dy = p.guard
+        ? -39
+        : front
+          ? [-13, -22, 1, -16, -18, -7, 7, 9, -11][id] +
+            sin(t0) * 5 +
+            wind * 20 +
+            hurt * 26
+          : -29;
       const wx = bx + dx + (high ? 35 - dx : 114 - dx) * armSwing,
         wy =
           by +
           dy +
-          ((high ? -102 : m === 10 ? 62 : m === 12 ? 41 : 8) - dy) * armSwing -
+          ((high ? -91 : m < 12 ? -stats(m)[5] - by : m === 12 ? 41 : 12) -
+            dy) *
+            armSwing -
           (win ? 83 : 0);
       const ex =
           (bx + k * 27 + (front ? 35 : 1)) * (1 - armSwing) +
@@ -482,11 +706,22 @@ export function drawFighter(
         );
         line(-1, -13, 12, -11, 3, l);
         line(0, 4, 13, 0, 3, ink);
+        poly("#10142950", 0, -12, 0, 4, 7, 16, 1, 16, 8, 4, 14, -12, 6);
+        for (let j = 0; j < 3; j++)
+          line(2 + j * 5, -9, 3 + j * 5, -5, 1.4, ink);
+        if (id === 1 || id === 3) {
+          box(-17, -12, 8, 21, ink);
+          box(-16, -9, 5, 14, l);
+        }
+        if (id === 6) {
+          poly(ink, 1, -6, -4, 1, -11, 7, -4, 0, 3);
+          oval(1, -4, 2, 2, a);
+        }
       });
     }
     leg(false);
     arm(false);
-    if (id === 0 || id === 3 || id === 2)
+    if (id === 0)
       for (let i = 0; i < 2; i++)
         group(bx - 36 - i * 13, by + 16, 0.15, () => {
           poly(steel, 4, -12, -29, -5, -45, 9, -46, 13, -22, 13, 32, -13, 32);
@@ -496,6 +731,69 @@ export function drawFighter(
           if (p.y || m >= 13)
             poly(a, 0, -10, 39, 8, 39, -3, 74 + sin(t0 * 4) * 13);
         });
+    if (id === 1) {
+      group(bx - 38, by + 7, -0.5, () => {
+        box(-7, -31, 14, 107, ink);
+        box(-4, -29, 8, 99, steel);
+        poly(
+          steel,
+          3,
+          -7,
+          -22,
+          -17,
+          -34,
+          -15,
+          -49,
+          -7,
+          -37,
+          5,
+          -37,
+          10,
+          -52,
+          17,
+          -42,
+          14,
+          -28,
+          6,
+          -21,
+        );
+      });
+    }
+    if (id === 3) {
+      poly(
+        deep,
+        4,
+        bx - 55,
+        by - 10,
+        bx - 21,
+        by - 22,
+        bx - 21,
+        hip,
+        bx - 53,
+        hip - 6,
+      );
+      box(bx - 50, by + 13, 19, 8, l);
+    }
+    if (id === 5 || id === 6 || id === 8) {
+      const edge = id === 8 ? 54 : 82;
+      poly(
+        id === 6 ? "#c3d6eb" : deep,
+        4,
+        bx - 24,
+        by + 2,
+        4,
+        hip - 8,
+        -22,
+        hip + edge * 0.65,
+        -25,
+        hip + 14,
+        -64 - sin(t0) * 6,
+        hip + edge * 0.55,
+        -46,
+        hip + 1,
+      );
+      poly(a, 0, -46, hip, -52, hip + edge * 0.4, -32, hip + 5);
+    }
     leg(true);
     const w = broad ? 47 : slim ? 30 : 36;
     poly(
@@ -560,7 +858,7 @@ export function drawFighter(
       );
     if (id === 8)
       poly(a, 1, bx + 4, by - 11, bx + 14, by - 9, 12, hip - 19, 2, hip - 27);
-    if (id === 4 || id === 5 || id === 6)
+    if (id === 4)
       poly(
         a,
         4,
@@ -575,26 +873,171 @@ export function drawFighter(
         bx - 19,
         by + 9,
       );
+    group(bx, by, Math.atan2(bx, 63), () => {
+      switch (id) {
+        case 0:
+          poly(steel, 2, -21, -8, 19, -5, 23, 11, 9, 26, -18, 19);
+          box(-14, 1, 28, 13, ink);
+          for (let j = 0; j < 3; j++)
+            box(-11 + 8 * j, 4, 5, 6, j === 0 ? a : l);
+          line(-24, 29, -8, 37, 3, white);
+          line(-24, 34, -8, 42, 2, ink);
+          break;
+        case 1:
+          poly(
+            "#965035",
+            3,
+            -30,
+            -6,
+            -20,
+            -12,
+            5,
+            24,
+            26,
+            5,
+            22,
+            32,
+            11,
+            51,
+            -20,
+            50,
+          );
+          box(-20, 27, 30, 13, ink);
+          box(-16, 30, 21, 7, a);
+          oval(-20, 7, 4, 4, l, 1);
+          break;
+        case 2:
+          poly(
+            white,
+            2,
+            -25,
+            -8,
+            -10,
+            -18,
+            15,
+            10,
+            23,
+            -5,
+            28,
+            8,
+            13,
+            25,
+            -12,
+            14,
+          );
+          line(1, 21, -2, 46, 3, ink);
+          line(-9, 24, -10, 34, 3, l);
+          break;
+        case 3:
+          for (const d of [-1, 1]) {
+            box(d * 23 - 7, 0, 14, 47, ink);
+            box(d * 23 - 5, 2, 10, 43, "#ffd143");
+            box(d * 23 - 5, 19, 10, 8, white);
+          }
+          box(-11, 12, 23, 22, ink);
+          box(-7, 20, 15, 5, white);
+          box(-2, 15, 5, 15, white);
+          break;
+        case 4:
+          line(-22, -4, 20, 57, 9, ink);
+          box(-29, 23, 38, 24, ink);
+          box(-24, 20, 13, 6, steel);
+          oval(-9, 35, 12, 12, steel, 2);
+          oval(-9, 35, 8, 8, ink);
+          oval(-6, 31, 3, 3, l);
+          break;
+        case 5:
+          poly(ink, 3, -31, -15, -5, 8, 0, 51, -24, 48);
+          for (let j = 0; j < 6; j++)
+            box(-16 + j * 5, 40, 3, -10 - 8 * sin(j + t0), l);
+          line(-23, 4, -8, 10, 2, a);
+          line(-22, 9, -10, 14, 2, a);
+          break;
+        case 6:
+          poly(ink, 2, -22, -13, 9, 1, 22, -10, 10, 41);
+          for (let j = 0; j < 3; j++) {
+            line(-20, 8 + j * 7, -1, 29 + j * 7, 1.6, a);
+            oval(-20, 8 + j * 7, 2, 2, l, 1);
+          }
+          poly(l, 1, 1, 11, 8, 4, 14, 10, 8, 22);
+          break;
+        case 7:
+          poly(white, 3, -32, -4, -17, -11, 21, 23, 22, 47, -27, 47);
+          for (let j = 0; j < 3; j++)
+            for (let k = 0; k < 2; k++)
+              oval(-15 + k * 16, 19 + j * 11, 2.4, 2.4, ink);
+          poly(
+            "#d12837",
+            2,
+            -25,
+            -5,
+            21,
+            -9,
+            13,
+            8,
+            -8,
+            14,
+            -6,
+            34,
+            -14,
+            16,
+            -28,
+            22,
+            -15,
+            4,
+          );
+          break;
+        case 8:
+          poly(white, 2, -13, -8, 18, -9, 9, 32);
+          poly(a, 1, 1, 0, 10, 1, 9, 9, 15, 32, 9, 45, 3, 36, 5, 9);
+          poly(steel, 2, -24, -8, -12, -10, 4, 42, -23, 19, -15, 14);
+          line(-25, 33, -11, 30, 3, white);
+          oval(-17, 8, 3, 3, a);
+          break;
+      }
+    });
     group(bx + 7, by - 39, lean * 0.009 + sin(t0) * 0.025, () =>
       head(id, a, l, t0),
     );
-    if (!kick && m < 0 && !p.guard) {
+    if (m < 12 && !p.guard && !hurt && !win) {
       limb(bx + 11, by + 34, bx + 31, by + 5, 22, deep, a);
       oval(bx + 32, by + 2, 14, 14, a, 4);
       line(bx + 26, by - 4, bx + 36, by - 6, 3, l);
     }
     arm(true);
-    if (m >= 0 && m < 18 && t >= s - 2 && t < s + n && (!cast || id === 7)) {
-      const r = kick ? 174 : 139,
-        cy = kick ? hip : by;
-      c.beginPath();
-      c.strokeStyle = a + "cc";
-      c.lineWidth = 7;
-      c.arc(0, cy, r, -0.55, 0.43);
-      c.stroke();
-      c.lineWidth = 2;
-      c.strokeStyle = white;
-      c.stroke();
+    if (arc && (!cast || id === 7)) {
+      const endX = kick ? 167 : upper ? 55 : 142;
+      const endY = kick
+        ? p.low
+          ? -26
+          : m === 3
+            ? -113
+            : m === 11
+              ? -49
+              : -92
+        : upper
+          ? by - 95
+          : m < 12
+            ? -stats(m)[5]
+            : by + 15;
+      group(endX, endY, upper ? -1.16 : kick ? -0.24 : 0.03, () => {
+        c.globalAlpha *= arc * 0.86;
+        for (let j = 0; j < 3; j++) {
+          const y = (j - 1) * 13;
+          poly(
+            j === 1 ? l : a,
+            0,
+            -(heavy ? 120 : 82),
+            y - 6,
+            0,
+            y - 4,
+            11,
+            y,
+            -24,
+            y + 3,
+          );
+        }
+      });
     }
   });
 }
@@ -730,8 +1173,12 @@ export function scene(ctx: C, g: Game, boxes = false) {
   c.save();
   c.lineCap = "round";
   c.lineJoin = "round";
-  if (g.freeze)
-    c.translate(sin(g.tick * 7) * g.freeze, sin(g.tick * 12) * g.freeze * 0.5);
+  if (g.freeze > 2) {
+    const r = g.freeze - 2;
+    c.translate(640 + sin(g.tick * 7) * r, 360 + sin(g.tick * 12) * r * 0.45);
+    c.scale(1 + r * 0.003, 1 + r * 0.003);
+    c.translate(-640, -360);
+  }
   c.drawImage(bg, 0, 0);
   const ult = g.p.find((p) => p.move === 16 && p.t < 45);
   if (ult) {
@@ -756,7 +1203,25 @@ export function scene(ctx: C, g: Game, boxes = false) {
     }
     if (p.move === 16 && p.id === 0 && p.t <= 23)
       rocket(p.x + p.dir * 91, 541 - Math.max(0, p.t - 15) * 71, -1.57, 1.3);
-    drawFighter(c, p, g.tick, 1, g.ko && p.hp > g.p[1 - g.p.indexOf(p)].hp);
+    const won = g.ko && p.hp > g.p[1 - g.p.indexOf(p)].hp;
+    drawFighter(
+      c,
+      won
+        ? {
+            ...p,
+            move: -1,
+            y: 0,
+            guard: 0,
+            stun: 0,
+            walk: 0,
+            flash: 0,
+            down: 0,
+          }
+        : p,
+      g.tick,
+      1,
+      won,
+    );
     if (p.guard && p.stun)
       oval(p.x + p.dir * 43, 548 - (p.low ? 70 : 125), 19, 70, "#7aefff99");
     if (p.move === 14 && [3, 5].includes(p.id))
