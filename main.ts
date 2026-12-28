@@ -181,12 +181,13 @@ function pauseSolo() {
     players[0].time
   )
     return;
-  keys.clear();
+  // Keep held driving keys until keyup. Losing focus still clears them.
   buffer.reset();
   pausePanel.showModal();
 }
 $("pause").onclick = pauseSolo;
 pausePanel.onclose = () => {
+  buffer.reset(controls());
   last = simulationTime = performance.now();
   (document.activeElement as HTMLElement)?.blur();
 };
@@ -241,9 +242,11 @@ window.onkeydown = (e) => {
     buffer.reset(controls());
     return;
   }
-  if (racing && !keys.has(e.code)) advanceTo(performance.now());
-  keys.add(e.code);
-  if (racing && !e.repeat) buffer.change(controls());
+  if (!keys.has(e.code)) {
+    if (racing) advanceTo(performance.now());
+    keys.add(e.code);
+    if (racing) buffer.change(controls());
+  }
   if (!racing && !sock && e.code.startsWith("Arrow")) {
     e.preventDefault();
     select(
@@ -256,7 +259,8 @@ window.onkeydown = (e) => {
 };
 window.onkeyup = (e) => {
   if (fighting) return;
-  if (racing && keys.has(e.code)) advanceTo(performance.now());
+  if (racing && !pausePanel.open && keys.has(e.code))
+    advanceTo(performance.now());
   keys.delete(e.code);
   if (racing) buffer.change(controls());
 };
@@ -521,6 +525,20 @@ function instruments() {
   $("next").hidden = tick <= 0 || distance > 180 || local.d >= finish;
   $("next").textContent =
     (next.dir > 0 ? "↱  右弯" : "↰  左弯") + "   " + distance + " m";
+  const approach =
+    distance < Math.max(34, local.v * 1.15) &&
+    distance > 4 &&
+    local.v > 12 &&
+    !local.slide &&
+    !local.contact;
+  $("next").classList.toggle("turnNow", approach);
+  if (approach)
+    $("next").textContent =
+      (next.dir > 0 ? "Shift + →" : "Shift + ←") + "　" + distance + " m";
+  if (finish - local.d < 180) {
+    $("next").hidden = local.d >= finish;
+    $("next").textContent = "终点　" + Math.ceil(finish - local.d) + " m";
+  }
   const full = local.tanks === 2;
   $("nitro").style.transform =
     "scaleX(" + (full ? 1 : local.charge / 100) + ")";
@@ -535,7 +553,10 @@ function instruments() {
   $("use").classList.toggle("active", !!(local.tanks || local.boost));
   let prompt = "";
   if (local.resetTimer) prompt = "复位中";
-  else if (local.shortcut) prompt = "内线捷径";
+  else if (local.contact) {
+    const dir = -local.contact * (local.v < 0 ? -1 : 1);
+    prompt = (dir > 0 ? "按 →" : "按 ←") + " 驶离护栏";
+  } else if (local.shortcut) prompt = "内线捷径";
   else if (
     tick > 0 &&
     course.cut &&
@@ -544,7 +565,6 @@ function instruments() {
     !local.contact
   )
     prompt = "右侧绿道 · 避开锥桶";
-  else if (local.contact) prompt = "反打脱离护栏";
   else if (local.cutTime) prompt = "断位漂移";
   else if (local.flash && local.chain >= 2)
     prompt = local.chain === 2 ? "双喷！" : "连喷 × " + local.chain;
