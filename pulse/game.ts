@@ -24,7 +24,10 @@ export function free(p: Point) {
   return (
     Math.abs(p.x) <= 28.35 &&
     Math.abs(p.z) <= 16.35 &&
-    !walls.some((b) => b.containsPoint(at(p)))
+    !walls.some(
+      (b) =>
+        p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z,
+    )
   );
 }
 function travel(a: Point, b: Point, boxes: Box3[]) {
@@ -99,19 +102,17 @@ export class Match {
   lost = 0;
   shots = 0;
   hits = 0;
-  bots = pads
-    .slice(1, 5)
-    .map((p, i) => ({
-      ...p,
-      hp: 3,
-      wait: 0,
-      fire: 1 + i * 0.2,
-      goal: i + 4,
-      target: { ...p },
-      think: 0,
-      flash: 0,
-      seen: false,
-    }));
+  bots = pads.slice(1, 5).map((p, i) => ({
+    ...p,
+    hp: 3,
+    wait: 0,
+    fire: 1 + i * 0.2,
+    goal: i + 4,
+    target: { ...p },
+    think: 0,
+    flash: 0,
+    seen: false,
+  }));
   level: number;
   effect: (type: string, from: Vector3, to: Vector3) => void = () => {};
   constructor(level = 1) {
@@ -181,7 +182,17 @@ export class Match {
       speed = (dt * 7) / Math.max(1, Math.hypot(f, r)),
       s = Math.sin(this.yaw),
       c = Math.cos(this.yaw);
+    const before = { ...this.player };
     move(this.player, (r * c - f * s) * speed, (-f * c - r * s) * speed);
+    if (
+      this.bots.some(
+        (b) =>
+          !b.wait &&
+          distance(b, this.player) < 1.15 &&
+          distance(b, this.player) < distance(b, before),
+      )
+    )
+      this.player = before;
     if (fire) this.shoot();
     for (const [i, b] of this.bots.entries()) {
       b.flash = dec(b.flash);
@@ -211,19 +222,46 @@ export class Match {
         if (this.hp <= 0) {
           this.lost++;
           this.hp = 100;
-          this.player = { ...pads[0] };
-          this.yaw = Math.PI;
+          const safety = (p: Point) =>
+            Math.min(
+              ...this.bots.filter((o) => !o.wait).map((o) => distance(p, o)),
+            );
+          this.player = {
+            ...[...pads].sort((a, b) => safety(b) - safety(a))[0],
+          };
+          this.yaw = Math.atan2(this.player.x, this.player.z);
           this.pitch = 0;
           this.shield = 2.6;
           this.reload = 0;
           this.ammo = 16;
+          b.seen = false;
+          b.think = 0;
+          continue;
         }
       }
-      if (b.seen && d < 6 + i) continue;
+      for (const other of this.bots) {
+        if (other === b || other.wait) continue;
+        const gap = distance(b, other);
+        if (gap > 0 && gap < 1.65) {
+          const separation = Math.min(0.05, (1.65 - gap) / 2) / gap;
+          move(b, (b.x - other.x) * separation, (b.z - other.z) * separation);
+        }
+      }
+      if (b.seen && d < 6 + i) {
+        const lateral =
+          Math.sin(this.time * 1.6 + i) * (0.6 + 0.48 * this.level) * dt;
+        const retreat = d < 3 ? dt * 2 : 0;
+        const x = (b.x - this.player.x) / Math.max(0.1, d),
+          z = (b.z - this.player.z) / Math.max(0.1, d);
+        move(b, x * retreat - z * lateral, z * retreat + x * lateral);
+        b.think = 0;
+        continue;
+      }
       if (!(b.think = dec(b.think))) {
         if (distance(b, pads[b.goal]) < 0.35)
           b.goal = (b.goal + 3) % pads.length;
-        b.target = { ...waypoint(b, b.seen ? this.player : pads[b.goal]) };
+        const { x, z } = waypoint(b, b.seen ? this.player : pads[b.goal]);
+        b.target = { x, z };
         b.think = 0.18;
       }
       const step = Math.min(

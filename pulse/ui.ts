@@ -10,7 +10,7 @@ export function openPulse(exit: () => void, renderer: WebGLRenderer) {
   root.innerHTML = `<style>${css}</style>
 <div class="play" hidden>
 <div class="clock"></div><div class="health"></div><div class="ammo"></div>
-<div class="cross">＋</div><div class="notice"></div><div class="hurt"></div>
+<div class="cross">＋</div><div class="notice"></div><div class="hurt"></div><div class="bearing">▲</div>
 <div class="hint">ESC 暂停　 /　 R 换弹　 /　 M 音效</div></div>
 <div class="menu">
 <div class="card"><div class="eyebrow">SUN CIRCUIT　 /　 PULSE 01</div>
@@ -45,7 +45,8 @@ export function openPulse(exit: () => void, renderer: WebGLRenderer) {
     acc = 0,
     notice = 0,
     damage = 0,
-    hit = 0;
+    hit = 0,
+    bearing = 0;
   const telemetry = new URLSearchParams(location.search).has("telemetry");
   function tone(freq: number, finish: number) {
     if (!sound || muted) return;
@@ -87,7 +88,7 @@ export function openPulse(exit: () => void, renderer: WebGLRenderer) {
         : "冠捷脉冲";
     el("details").innerHTML = end
       ? `标记 <b>${match.score}</b>　重启 ${match.lost}　命中率 ${Math.round((100 * match.hits) / Math.max(1, match.shots))}%`
-      : "45 秒个人赛　 /　 4 台巡逻机器人<br>连续命中同一机器人 3 次，获得 1 分。";
+      : "45 秒个人赛　 /　 4 台巡逻机器人<br>累计命中同一机器人 3 次，获得 1 分。";
   }
   menu("intro");
   el("start").onclick = () => {
@@ -97,7 +98,8 @@ export function openPulse(exit: () => void, renderer: WebGLRenderer) {
       match.effect = (type, a, b) => {
         view.beam(type, a, b);
         if (type === "damage") {
-          damage = 0.29;
+          damage = 0.45;
+          bearing = Math.atan2(b.x - a.x, b.z - a.z);
           tone(154, 43);
           if (match.shield === 0 && match.hp <= 0) notify("系统重启");
         } else if (type === "tag") {
@@ -202,6 +204,11 @@ export function openPulse(exit: () => void, renderer: WebGLRenderer) {
         ? "换弹中　" + m.reload.toFixed(1)
         : `<b>${m.ammo}</b>　/　16`;
       el("hurt").style.opacity = String(Math.max(0, (damage -= dt) * 3));
+      el("bearing").style.opacity = String(
+        Math.min(1, Math.max(0, damage * 5)),
+      );
+      el("bearing").style.transform =
+        "translate(-50%,-50%) rotate(" + (m.yaw - bearing) + "rad)";
       el("cross").textContent = (hit -= dt) > 0 ? "✕" : "＋";
       if ((notice -= dt) <= 0)
         el("notice").textContent = m.shield
@@ -214,6 +221,10 @@ export function openPulse(exit: () => void, renderer: WebGLRenderer) {
               time: m.time,
               score: m.score,
               hits: m.hits,
+              lost: m.lost,
+              hp: m.hp,
+              ammo: m.ammo,
+              valid: free(m.player),
               shots: m.shots,
               player: { ...m.player },
               yaw: m.yaw,

@@ -81,10 +81,38 @@ export function arena(renderer: T.WebGLRenderer) {
         g.fillRect(x, y + 26, 32, 3);
       }
   });
+  const glazing = paint(512, 512, (g) => {
+    const glass = g.createLinearGradient(0, 0, 0, 512);
+    glass.addColorStop(0, "#89a4bf");
+    glass.addColorStop(1, "#253349");
+    g.fillStyle = glass;
+    g.fillRect(0, 0, 512, 512);
+    for (let x = 0; x < 512; x += 16)
+      for (let y = 0; y < 512; y += 32) {
+        g.fillStyle = x % 64 === 0 ? "#c8c4bb" : "#a6bacc33";
+        g.fillRect(x, y, 2, 32);
+        g.fillRect(x, y, 16, 1);
+        g.fillStyle = (x * y) % 7 === 3 ? "#12162255" : "#adc0d416";
+        g.fillRect(x + 2, y + 1, 14, 31);
+      }
+  });
   for (let i = -7; i <= 8; i++) {
     const h = 38 + rand() * 42;
-    box(i * 29, h / 2, -64 - rand() * 24, 26, h, 24, flats);
-    if (Math.abs(i) > 1) box(i * 29, h / 2, 78, 25, h, 22, flats);
+    box(i * 29, h / 2, -62, 26, h, 24, i % 2 ? flats : glazing);
+    if (Math.abs(i) > 1)
+      box(i * 29, h / 2, 78, 25, h, 22, i % 3 ? flats : glazing);
+    for (const side of [-1, 1]) {
+      const x = i * 29 + 13,
+        z = side * (113 + 12 * Math.cos(i)),
+        height = 40 + 24 * Math.sin(i);
+      box(x, height / 2, z, 33, height, 21, glazing);
+      box(x, height + 1, z, 14, 2, 11, 0x8d949c);
+    }
+    for (const k of [-1, 1]) {
+      box(i * 29 + k * 10, h / 2, -50, 3, h + 1, 6, flats);
+      box(i * 29 + k * 10, h + 1.5, -50, 0.6, 3, 0.6, white);
+    }
+    box(i * 29, h + 3, -50, 22, 0.6, 0.6, white);
   }
   box(0, -0.3, 0, 820, 0.4, 700, 0xada99e);
   const asphalt = paint(1024, 1024, (g) => {
@@ -102,7 +130,69 @@ export function arena(renderer: T.WebGLRenderer) {
   asphalt.wrapS = asphalt.wrapT = T.RepeatWrapping;
   asphalt.repeat.set(22, 2);
   box(48, -0.056, 0, 380, 0.1, 38, asphalt);
+  // Crossed cutouts keep a fine leafy silhouette even along the street axis.
+  const foliage = new T.MeshBasicMaterial({
+    side: T.DoubleSide,
+    alphaTest: 0.42,
+    map: paint(512, 512, (g) => {
+      for (let i = 0; i < 76; i++) {
+        const a = rand() * Math.PI * 2,
+          r = Math.sqrt(rand()) * 172;
+        const x = 256 + r * Math.cos(a),
+          y = 256 + r * Math.sin(a);
+        g.strokeStyle = "#443d30";
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(256, 490);
+        g.quadraticCurveTo(255, 345, x, y);
+        g.stroke();
+        for (let j = 0; j < 490; j++) {
+          const b = rand() * Math.PI * 2,
+            radius = Math.sqrt(rand()) * 65;
+          g.fillStyle =
+            "hsl(" +
+            (70 + rand() * 29) +
+            " 35% " +
+            (12 + (512 - y) * 0.046 + rand() * 17) +
+            "%)";
+          g.beginPath();
+          g.ellipse(
+            x + radius * Math.cos(b),
+            y + radius * Math.sin(b),
+            2 + rand() * 4,
+            2 + rand() * 2,
+            b,
+            0,
+            7,
+          );
+          g.fill();
+        }
+      }
+    }),
+  });
+  const plane = new T.PlaneGeometry();
+  const tire = new T.CylinderGeometry(1, 1, 1, 16).rotateX(Math.PI / 2);
+  const contact = new T.MeshBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+    map: paint(128, 128, (g) => {
+      const gradient = g.createRadialGradient(64, 64, 10, 64, 64, 64);
+      gradient.addColorStop(0, "#061123a8");
+      gradient.addColorStop(1, "#06112300");
+      g.fillStyle = gradient;
+      g.fillRect(0, 0, 128, 128);
+    }),
+  });
+  const floor = new T.PlaneGeometry().rotateX(-Math.PI / 2);
   for (const side of [-1, 1]) {
+    for (let i = -5; i <= 5; i++) {
+      const h = 25 + rand() * 58;
+      box(side * (175 + rand() * 72), h / 2, i * 28, 22, h, 24, flats);
+    }
+    box(0, -0.052, side * 24, 245, 0.06, 8, 0x68696d);
+    for (let i = -80; i < 100; i += 3)
+      box(i, -0.016, side * 24, 0.085, 0.01, 5.6, white);
+
     box(50, 0, 0.15 * side, 380, 0.012, 0.09, 0xffc850);
     box(50, 0, side * 11, 380, 0.012, 0.16, white);
     box(50, 0.07, side * 19, 380, 0.16, 0.3, 0xcccac6);
@@ -113,20 +203,14 @@ export function arena(renderer: T.WebGLRenderer) {
       box(side * 34, 0.004, i * 1.52, 4, 0.012, 0.68, white);
     for (let i = -90; i < 160; i += 9) {
       const z = side * 21;
-      box(i, 2.8, z, 0.33, 5.6, 0.33, 0x504539);
-      box(i, 0.58, z, 0.35, 1.16, 0.35, white);
-      for (let j = 0; j < 17; j++)
-        box(
-          i + rand() * 4 - 2,
-          4 + rand() * 3,
-          z + rand() * 3 - 1.5,
-          1 + rand(),
-          1 + rand(),
-          1 + rand(),
-          [0x405d35, 0x698840, 0x889845][j % 3],
-          rand(),
-          sphere,
-        );
+      if (side < 0 || i !== -27) {
+        box(i, 2.3, z, 0.28, 4.6, 0.28, 0x504539);
+        box(i, 0.58, z, 0.31, 1.16, 0.31, white);
+        const size = 5 + rand() * 2;
+        for (const angle of [0, 1.47])
+          box(i, 5.55 + rand(), z, size, size, 1, foliage, angle, plane);
+        box(i + 2, 0.015, z + 1, 10, 1, 6, contact, 0, floor);
+      }
       if (i % 27 === 0) {
         box(i + 2, 4, z, 0.14, 8, 0.14, 0x61717b);
         for (const k of [-1, 1]) {
@@ -158,11 +242,35 @@ export function arena(renderer: T.WebGLRenderer) {
       }
       if (i % 27 !== 0) {
         const col = [0x293844, 0xe9e6e1, 0x798e9d][Math.floor(rand() * 3)];
+        box(i, 0.002, side * 24, 7, 1, 3.5, contact, 0, floor);
         box(i, 0.56, side * 24, 4.7, 0.84, 1.95, col, 0, round);
         box(i, 1.11, side * 24, 3, 0.8, 1.8, 0x243543, 0, round);
         box(i, 1.5, side * 24, 2.7, 0.1, 1.79, col);
-        for (const k of [-1, 1])
-          box(i + k * 1.48, 0.37, side * 24, 0.72, 0.72, 2, 0x181b20, 0, round);
+        for (const k of [-1, 1]) {
+          box(i + k * 1.48, 0.37, side * 24, 0.37, 0.37, 2, 0x181b20, 0, tire);
+          box(
+            i + k * 1.48,
+            0.37,
+            side * 24,
+            0.21,
+            0.21,
+            2.03,
+            0x8f98a3,
+            0,
+            tire,
+          );
+          box(
+            i + k * 2.2,
+            0.76,
+            side * 24,
+            0.28,
+            0.17,
+            1.97,
+            k > 0 ? 0xe63920 : 0xf6f8e6,
+          );
+          box(i + k * 0.43, 0.79, side * 23.02, 0.22, 0.052, 0.04, 0xb8bac1);
+        }
+        box(i, 1.17, side * 24, 0.11, 0.63, 1.83, col);
       }
     }
   }
@@ -173,10 +281,10 @@ export function arena(renderer: T.WebGLRenderer) {
     g.font = "116px serif";
     [..."冠捷大厦"].forEach((t, i) => g.fillText(t, 32, 154 + i * 180));
   });
-  box(-27, 4, 23, 1.68, 8, 0.8, dark);
-  box(-27, 4, 22.57, 1.62, 7.98, 0.06, sign);
-  box(-15, 6, 27, 7.2, 1.5, 0.15, label("太阳宫中路", "#125296"));
-  for (const k of [-1, 1]) box(-15 + k * 3, 3, 27, 0.1, 6, 0.1, dark);
+  box(-27, 4, 19.55, 1.68, 8, 0.8, dark);
+  box(-27, 4, 19.12, 1.62, 7.98, 0.06, sign);
+  box(-13, 6, 18.5, 7.2, 1.5, 0.15, label("太阳宫中路", "#125296"));
+  for (const k of [-1, 1]) box(-13 + k * 3, 3, 18.5, 0.1, 6, 0.1, dark);
   for (let i = -88; i < 180; i++)
     if (Math.abs(i) > 40) {
       box(i, 0.55, 0, 0.06, 1.1, 0.06, white);
@@ -292,6 +400,7 @@ export function arena(renderer: T.WebGLRenderer) {
   });
   const gun = new T.Group();
   cam.add(gun);
+  gun.scale.setScalar(0.46);
   part(gun, 0, 0, 0, 0.156, 0.17, 0.44, dark);
   part(gun, 0, 0.05, -0.07, 0.164, 0.084, 0.32, white);
   part(gun, 0, 0.1, -0.08, 0.04, 0.017, 0.28, glow);
@@ -330,14 +439,14 @@ export function arena(renderer: T.WebGLRenderer) {
       cam.rotation.set(m.pitch, m.yaw, 0, "YXZ");
       if (menu) {
         cam.position.set(-39, 3, -17);
-        cam.lookAt(2, 15, 32);
+        cam.lookAt(2, 20, 32);
       }
       gun.visible = !menu;
       kick = Math.max(0, kick - dt);
       gun.position.set(
-        0.23,
-        -0.23 - 0.14 * Math.sin((Math.PI * m.reload) / 1.15),
-        -0.49 + kick,
+        0.144,
+        -0.142 - 0.064 * Math.sin((Math.PI * m.reload) / 1.15),
+        -0.3 + kick * 0.4,
       );
       gun.rotation.set(kick, 0.17, -m.reload * 0.36);
       for (const beam of beams) beam.mesh.visible = (beam.ttl -= dt) > 0;

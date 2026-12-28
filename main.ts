@@ -133,7 +133,9 @@ async function openMode(pulse: boolean) {
   keys.clear();
   buffer.reset();
   try {
-    const open = pulse ? (await import("./pulse/ui.ts")).openPulse : (await import("./fight/ui.ts")).openFight;
+    const open = pulse
+      ? (await import("./pulse/ui.ts")).openPulse
+      : (await import("./fight/ui.ts")).openFight;
     $("garage").hidden = true;
     open(() => {
       fighting = false;

@@ -123,3 +123,11 @@
   box-shadow: inset 0 0 110px 24px #ff3917;
   opacity: 0;
 }
+#pulseArena .bearing {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 168px;
+  color: #ff5726;
+  font-size: 20px;
+}
