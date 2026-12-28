@@ -1,3 +1,4 @@
+import { Pace } from "./pace.ts";
 import { lookouts } from "./lookouts.ts";
 import { fleet } from "./garage.ts";
 import { recordCrossing, standings, readResults } from "./results.ts";
@@ -284,6 +285,109 @@ function controls() {
   };
 }
 let personalLap = 0;
+let pace: Pace | null = null;
+let ghost: T.Group | null = null;
+let showGhost = true;
+try {
+  showGhost = localStorage.getItem("sun.showGhost") !== "off";
+} catch {}
+const ghostToggle = $("ghostToggle") as HTMLInputElement;
+ghostToggle.checked = showGhost;
+ghostToggle.onchange = () => {
+  showGhost = ghostToggle.checked;
+  try {
+    localStorage.setItem("sun.showGhost", showGhost ? "on" : "off");
+  } catch {}
+};
+function drawPace(me) {
+  const status = $("pace");
+  status.hidden = tick < 1;
+  if (status.hidden) return;
+  if (sock) {
+    const rivals = players.filter((p) => p.id !== self && !p.time);
+    const other = rivals.sort(
+      (a, b) => Math.abs(a.s.d - me.s.d) - Math.abs(b.s.d - me.s.d),
+    )[0];
+    if (!other) {
+      status.classList.remove("behind");
+      status.textContent = [...players, ...departed].some(
+        (p) => p.time && p.id !== self,
+      )
+        ? "对手已完赛"
+        : departed.length
+          ? "对手已退赛 · 可继续完赛"
+          : "暂无对手";
+      return;
+    }
+    const diff = Math.round(other.s.d - me.s.d);
+    status.textContent =
+      "P" +
+      other.grid +
+      " · " +
+      cars[other.car] +
+      "　" +
+      (diff === 0
+        ? "并排"
+        : (diff > 0 ? "你落后 " : "你领先 ") + Math.abs(diff) + " m");
+    status.classList.toggle("behind", diff > 0);
+    return;
+  }
+  const ref = pace?.at(tick);
+  if (ghost) ghost.visible = false;
+  status.hidden = !showGhost;
+  if (!showGhost) return;
+  if (!ref) {
+    status.classList.remove("behind");
+    status.textContent = "首圈记录中 · 下圈追影子";
+    return;
+  }
+  const gap = ref.d - local.d;
+  const diff = Math.round(gap);
+  status.classList.toggle("behind", diff > 0);
+  status.textContent =
+    ref.label +
+    "　" +
+    (ref.finished
+      ? "已过线"
+      : diff === 0
+        ? "并排"
+        : (diff > 0 ? "你落后 " : "你领先 ") + Math.abs(diff) + " m");
+  g.beginPath();
+  g.arc(...dot(ref.d), 7, 0, Math.PI * 2);
+  g.lineWidth = 3;
+  g.strokeStyle = "#61fff3";
+  g.stroke();
+  if (ref.finished || gap < 3 || gap > 100) return;
+  if (!ghost) {
+    ghost = kart(k);
+    ghost.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        o.material.transparent = true;
+        o.material.opacity = 0.42;
+        o.material.color.setHex(0x68f8ef);
+        if (o.material.emissive) o.material.emissive.setHex(0x134650);
+      }
+    });
+    const flag = new T.Sprite(
+      new T.SpriteMaterial({
+        map: label("影 子", "#086861"),
+        transparent: true,
+      }),
+    );
+    flag.position.y = 3.4;
+    flag.scale.set(3, 0.8, 1);
+    ghost.add(flag);
+    track.add(ghost);
+  }
+  ghost.visible = true;
+  const flag = ghost.children.at(-1);
+  const width = Math.max(3, gap * 0.11);
+  flag.scale.set(width, width * 0.27, 1);
+  flag.position.y = 2.9 + width * 0.16;
+  const p = point(ref.d, ref.lane);
+  ghost.position.set(p.x, 0, p.z);
+  ghost.rotation.y = Math.PI / 2 - p.angle - ref.angle;
+}
 function removeVehicle(v: T.Group) {
   track.remove(v);
   v.traverse((obj) => {
@@ -297,6 +401,9 @@ function removeVehicle(v: T.Group) {
 function clearRace() {
   racing = false;
   $("hud").hidden = $("result").hidden = true;
+  if (ghost) removeVehicle(ghost);
+  ghost = null;
+  pace = null;
   vehicles.forEach(removeVehicle);
   vehicles.clear();
   keys.clear();
@@ -318,6 +425,7 @@ function enterRace() {
   $("hud").hidden = false;
   $("pause").hidden = !!sock;
   racing = true;
+  pace = sock ? null : new Pace(local, L);
   personalLap = readResults(trackName).fastest;
   buffer.reset(controls());
   camAngle = undefined;
@@ -621,6 +729,7 @@ function advanceTo(now: number) {
     if (!sock) {
       if (!players[0].time && ++tick > 0) {
         step(local, input());
+        pace?.record(local, tick);
         recordCrossing(players[0], local.d, L, tick);
       }
     } else if (sock.readyState === 1 && $("result").hidden) {
@@ -650,6 +759,7 @@ function race(delta) {
   g.fillStyle = "#ffd253";
   g.fill();
   const me = players.find((p) => p.id === self);
+  drawPace(me);
   for (const p of players) {
     const v = vehicles.get(p.id),
       s = v.userData.state,
@@ -696,6 +806,15 @@ function race(delta) {
         4.3,
         pos.z - 7.8 * Math.sin(a),
       );
+      // Keep the chase camera inside the barriers, including the outside of a bend.
+      const rear = point(s.d - 7.8);
+      const nx = -Math.sin(rear.angle),
+        nz = Math.cos(rear.angle);
+      const offset =
+        (camera.position.x - rear.x) * nx + (camera.position.z - rear.z) * nz;
+      const correction = Math.max(-7.7, Math.min(7.7, offset)) - offset;
+      camera.position.x += nx * correction;
+      camera.position.z += nz * correction;
       camera.lookAt(pos.x + 7 * Math.cos(a), 1.05, pos.z + 7 * Math.sin(a));
       camera.fov +=
         (60 + goal.v * 0.16 + (goal.boost ? 6 : 0) - camera.fov) *
@@ -712,19 +831,15 @@ function race(delta) {
   g.fillStyle = "#ff4620";
   g.fill();
   const entries = [...players, ...departed];
-  const rank =
-    standings(entries.filter((p) => !p.left || p.time)).indexOf(me) + 1;
+  const ranked = entries.filter((p) => !p.left || p.time);
+  const rank = standings(ranked).indexOf(me) + 1;
   if (me.time && $("result").hidden) {
     finishRace(me, rank, entries.length, !!sock, trackName, cars);
     if (sock) updateBoard(entries, me, cars);
     $("hud").hidden = true;
   }
   $("stats").textContent =
-    "第 " +
-    rank +
-    " / " +
-    entries.length +
-    " 名　·　" +
+    (sock ? "第 " + rank + " / " + ranked.length + " 名　·　" : "计时赛　") +
     Math.min(3, 1 + Math.floor(Math.max(0, local.d) / L)) +
     " / 3 圈　" +
     clock(me.time || Math.max(0, tick));

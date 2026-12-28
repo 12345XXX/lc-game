@@ -9,3 +9,17 @@ Chrome，1024 × 640。通过 Playwright 分段发送方向、漂移、收油和
 - [继续后停在路边](drive-review/stuck.jpg) · [原贴墙提示](drive-review/after.jpg) · [第二次过线](drive-review/s3.jpg) · [原结算](drive-review/ride.jpg)
 - 修复按键后重启独立服务并核对浏览器收到的新模块，旧缓存下的复驾作废。暂停后持续踩油门，在首弯前 23 米仍为 137 km/h。故意贴左墙，降至 50 km/h，按提示向右转约 1.45 秒，离开护栏并升到 123 km/h。继续按弯道提示漂移，过线 29.98 秒。走线不同，这里不把圈速差归因于改动。
 - [入弯提示](drive-review/mark2.jpg) · [脱墙方向](drive-review/rail2.jpg) · [离开护栏](drive-review/free.jpg) · [再次过线](drive-review/r1cross.jpg)
+
+## 追影子与好友房复驾
+
+参考[任天堂计时赛和影子练习说明](https://www.nintendo.com/jp/ichikara/aabpa/index_en.html)。本站按同车同图保存两类记录。起步圈和飞驰圈分别计最快，首次进入第二圈还没有飞驰圈时先用首圈。每 2 米记录第一次到达的时间、车道和车身角度。两次采样之间插值，倒车和停顿不会精确重放。距离差是同一圈内用相同时间行驶的里程差，不代表时间差。
+
+海风湾再次按画面分段操作，首圈 29.63 秒。第二圈故意贴墙，领先 13 米变成落后 7 米，能在外侧看见影子超车，随后落后 67 米。出弯用瓶追赶，第二圈 30.37 秒。第三圈绕过入口锥桶，提前漂移出弯并在直道用瓶，26.07 秒，三圈总计 1:26.07。回车库再进比赛，延迟起步能看到此前的影子。测试中发现路牌严重遮挡车体，调整路牌位置和镜头横向边界，降低脱墙提示的位置。
+
+[遮挡](drive-review/lost.jpg) · [影子追过来](drive-review/lost2.jpg) · [第三圈](drive-review/third.jpg) · [完赛](drive-review/trialend.jpg) · [重进后](drive-review/shadow.jpg)
+
+两个 Chrome 窗口选择不同的车同时发车。柴犬短暂松油，双方分别显示落后和领先 42 米。保持油门贴外墙通过同一右弯，车身清晰，控制方向离墙后差距从 44 米降至 34 米。豆包离开，柴犬的比赛继续，显示对手退赛和第 1 / 1 名。结算保留本场出发名单。测试在本机进行，未模拟公网抖动。
+
+[追车](drive-review/draft.jpg) · [领先方](drive-review/ahead.jpg) · [修复后通过弯心](drive-review/wall-7.jpg) · [脱墙](drive-review/steer-away.jpg) · [退赛](drive-review/alone.jpg)
+
+正常时钟的太阳宫单圈 55.80 秒，完整三圈 55.80、52.12、55.72 秒，原有双喷、三连喷、断位、重赛及历史均通过。分圈和总时间分别由模拟步四舍五入。

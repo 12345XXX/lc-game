@@ -150,10 +150,10 @@ export function scenery(course: Track) {
   sign(-0.43, 0, 8, 16, 2.55, course.name + "   /   START", 0x1c2845);
   for (const c of corners)
     for (const d of [-15, 0, 15]) {
-      at(c.d + d, -c.dir * 10.8, 1.9, 0.18, 3.8, 0.18, 0x25334c);
+      at(c.d + d, -c.dir * 12.6, 1.9, 0.18, 3.8, 0.18, 0x25334c);
       sign(
         c.d + d,
-        -c.dir * 10.5,
+        -c.dir * 12.5,
         2.8,
         3.8,
         1.86,
@@ -169,7 +169,8 @@ export function scenery(course: Track) {
       const p = point(cut.d + i, 7 + side * 0.72);
       part(p.x, 0.055, p.z, 0.29, 0.025, 1.93, 0xcaffce, p.angle + side * 0.54);
     }
-  sign(cut.d - 63, 10.6, 3.25, 6, 1.7, "内线  ↗", 0x14785a);
+  at(cut.d - 63, 12.7, 1.7, 0.18, 3.4, 0.18, 0x25334c);
+  sign(cut.d - 63, 12.6, 3.25, 4, 1.7, "内线  ↗", 0x14785a);
   // The first straight frames each landmark on approach.
   if (id === 1) {
     part(114, 0, 60, 16, 1.1, 13, 0xffdeb5, 0, tower);

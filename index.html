@@ -427,6 +427,7 @@
       color: #ffe181;
     }
     #action.wall {
+      bottom: 11%;
       color: #ff9e78;
     }
     #next.turnNow {
@@ -528,6 +529,31 @@
       }
     }
 
+    #pace {
+      position: absolute;
+      top: calc(18% + 167px);
+      left: 3%;
+      border-radius: 10px;
+      background: #102e47ef;
+      color: #83fff3;
+      font-size: 14px;
+      padding: 8px 12px;
+    }
+    #pace.behind {
+      color: #ffdb89;
+    }
+    #ghostChoice {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 20px;
+      font-weight: 700;
+    }
+    #ghostChoice input {
+      accent-color: #147264;
+      width: 18px;
+      height: 18px;
+    }
     #split {
       position: absolute;
       top: calc(4% + 60px);
@@ -743,6 +769,12 @@
       <small>TIME TRIAL</small>
       <h2>已暂停</h2>
       <p>按住 ↑ 可继续加速。切换窗口后请重新踩油门。</p>
+      <label id="ghostChoice"
+        ><input
+          type="checkbox"
+          id="ghostToggle"
+        />显示同车同图的影子与距离差</label
+      >
       <form method="dialog" class="row">
         <button class="hot">继续比赛</button
         ><button type="button" onclick="location.reload()">返回车库</button>
@@ -856,6 +888,7 @@
     <div id="hud" hidden>
       <div id="stats"></div>
       <div hidden id="split"></div>
+      <div hidden id="pace"></div>
       <canvas width="206" height="160" id="map"></canvas>
       <div id="center"></div>
       <div id="launch"></div>

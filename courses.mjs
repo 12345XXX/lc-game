@@ -125,6 +125,34 @@ try {
     await p.click("#recordsOpen");
     assert.equal(await p.locator("#log details").count(), 1);
     await p.keyboard.press("Escape");
+    if (t.id === 1) {
+      await p.click("#solo");
+      await p.waitForFunction(() =>
+        document.querySelector("#pace").innerText.includes("你落后"),
+      );
+      await p.waitForFunction(
+        () =>
+          parseInt(
+            document.querySelector("#pace").innerText.match(/\d+/)?.[0] ?? "0",
+          ) > 15,
+      );
+      await p.screenshot({ path: "/tmp/d4ad-ghost.jpg" });
+      await p.click("#pause");
+      await p.uncheck("#ghostToggle");
+      await p.click("#pausePanel .hot");
+      await p.waitForSelector("#pace", { state: "hidden" });
+      await p.click("#pause");
+      await p.check("#ghostToggle");
+      await p.click("#pausePanel .hot");
+      await p.waitForSelector("#pace");
+      await p.click("#exit");
+      await p.locator("#list button").nth(1).click();
+      await p.click("#solo");
+      await p.waitForSelector("#pace");
+      assert.match(await p.innerText("#pace"), /首圈记录中/);
+      await p.click("#exit");
+      console.log("同车重进影子、开关、换车隔离通过");
+    }
   }
   assert.deepEqual(errors, []);
 } finally {
