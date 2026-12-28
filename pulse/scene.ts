@@ -1,3 +1,7 @@
+import { daylight } from "./daylight.ts";
+import { residential } from "./frontage.ts";
+import { verge } from "./verge.ts";
+import { pavement } from "./road.ts";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { district } from "../district.ts";
@@ -13,19 +17,8 @@ const dark = 0x162536,
 export function arena(renderer: T.WebGLRenderer) {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(72, 1, 0.035, 440);
-  scene.add(cam, new T.HemisphereLight(0xe7f3ff, 0xe3d2bf, 1.78));
-  const sun = new T.DirectionalLight(0xffecd0, 2.05);
-  sun.position.set(-30, 46, -25);
-  scene.add(sun);
-  scene.fog = new T.FogExp2(0xc6d7e3, 0.0044);
-  scene.background = paint(4, 512, (g) => {
-    const grad = g.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0, "#508dc9");
-    grad.addColorStop(0.58, "#d1e6f2");
-    grad.addColorStop(1, "#fff4dc");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 4, 512);
-  });
+  scene.add(cam);
+  const disposeDaylight = daylight(scene);
   const cube = new T.BoxGeometry(),
     round = new RoundedBoxGeometry(1, 1, 1, 2, 0.16),
     sphere = new T.IcosahedronGeometry(1, 1);
@@ -98,7 +91,6 @@ export function arena(renderer: T.WebGLRenderer) {
   });
   for (let i = -7; i <= 8; i++) {
     const h = 38 + rand() * 42;
-    box(i * 29, h / 2, -62, 26, h, 24, i % 2 ? flats : glazing);
     if (Math.abs(i) > 1)
       box(i * 29, h / 2, 78, 25, h, 22, i % 3 ? flats : glazing);
     for (const side of [-1, 1]) {
@@ -108,69 +100,11 @@ export function arena(renderer: T.WebGLRenderer) {
       box(x, height / 2, z, 33, height, 21, glazing);
       box(x, height + 1, z, 14, 2, 11, 0x8d949c);
     }
-    for (const k of [-1, 1]) {
-      box(i * 29 + k * 10, h / 2, -50, 3, h + 1, 6, flats);
-      box(i * 29 + k * 10, h + 1.5, -50, 0.6, 3, 0.6, white);
-    }
-    box(i * 29, h + 3, -50, 22, 0.6, 0.6, white);
   }
+  residential(box, rand);
+  verge(box, rand);
+  pavement(box, rand);
   box(0, -0.3, 0, 820, 0.4, 700, 0xada99e);
-  const asphalt = paint(1024, 1024, (g) => {
-    g.fillStyle = "#5a5b60";
-    g.fillRect(0, 0, 1024, 1024);
-    for (let i = 0; i < 190000; i++) {
-      g.fillStyle = i % 2 ? "#00000020" : "#ffffff19";
-      g.fillRect(rand() * 1024, rand() * 1024, 2, 2);
-    }
-    for (let i = 0; i < 300; i++) {
-      g.fillStyle = "#00000006";
-      g.fillRect(rand() * 1024, rand() * 1024, rand() * 96, 2);
-    }
-  });
-  asphalt.wrapS = asphalt.wrapT = T.RepeatWrapping;
-  asphalt.repeat.set(22, 2);
-  box(48, -0.056, 0, 380, 0.1, 38, asphalt);
-  // Crossed cutouts keep a fine leafy silhouette even along the street axis.
-  const foliage = new T.MeshBasicMaterial({
-    side: T.DoubleSide,
-    alphaTest: 0.42,
-    map: paint(512, 512, (g) => {
-      for (let i = 0; i < 76; i++) {
-        const a = rand() * Math.PI * 2,
-          r = Math.sqrt(rand()) * 172;
-        const x = 256 + r * Math.cos(a),
-          y = 256 + r * Math.sin(a);
-        g.strokeStyle = "#443d30";
-        g.lineWidth = 3;
-        g.beginPath();
-        g.moveTo(256, 490);
-        g.quadraticCurveTo(255, 345, x, y);
-        g.stroke();
-        for (let j = 0; j < 490; j++) {
-          const b = rand() * Math.PI * 2,
-            radius = Math.sqrt(rand()) * 65;
-          g.fillStyle =
-            "hsl(" +
-            (70 + rand() * 29) +
-            " 35% " +
-            (12 + (512 - y) * 0.046 + rand() * 17) +
-            "%)";
-          g.beginPath();
-          g.ellipse(
-            x + radius * Math.cos(b),
-            y + radius * Math.sin(b),
-            2 + rand() * 4,
-            2 + rand() * 2,
-            b,
-            0,
-            7,
-          );
-          g.fill();
-        }
-      }
-    }),
-  });
-  const plane = new T.PlaneGeometry();
   const tire = new T.CylinderGeometry(1, 1, 1, 16).rotateX(Math.PI / 2);
   const contact = new T.MeshBasicMaterial({
     transparent: true,
@@ -203,14 +137,6 @@ export function arena(renderer: T.WebGLRenderer) {
       box(side * 34, 0.004, i * 1.52, 4, 0.012, 0.68, white);
     for (let i = -90; i < 160; i += 9) {
       const z = side * 21;
-      if (side < 0 || i !== -27) {
-        box(i, 2.3, z, 0.28, 4.6, 0.28, 0x504539);
-        box(i, 0.58, z, 0.31, 1.16, 0.31, white);
-        const size = 5 + rand() * 2;
-        for (const angle of [0, 1.47])
-          box(i, 5.55 + rand(), z, size, size, 1, foliage, angle, plane);
-        box(i + 2, 0.015, z + 1, 10, 1, 6, contact, 0, floor);
-      }
       if (i % 27 === 0) {
         box(i + 2, 4, z, 0.14, 8, 0.14, 0x61717b);
         for (const k of [-1, 1]) {
@@ -288,6 +214,9 @@ export function arena(renderer: T.WebGLRenderer) {
   for (let i = -88; i < 180; i++)
     if (Math.abs(i) > 40) {
       box(i, 0.55, 0, 0.06, 1.1, 0.06, white);
+      for (let j = 1; j < 5; j++)
+        box(i + 0.2 * j, 0.54, 0, 0.022, 0.86, 0.026, white);
+      box(i, 0.12, 0, 0.23, 0.24, 0.33, 0x555c63);
       for (const y of [0.14, 1]) box(i, y, 0, 1, 0.07, 0.07, white);
     }
   const glow = new T.MeshBasicMaterial({ color: cyan });
@@ -309,7 +238,7 @@ export function arena(renderer: T.WebGLRenderer) {
     const { x, z } = b.getCenter(new T.Vector3()),
       { x: w, z: d } = b.getSize(new T.Vector3());
     box(x, 1.225, z, w, 2.45, d, dark, 0, round);
-    box(x + 0.64, 0.017, z + 0.55, w + 1.2, 0.002, d + 1, shade);
+    box(x, 0.02, z, w + 2, 1, d + 2, contact, 0, floor);
     for (const y of [0.29, 2.17]) box(x, y, z, w + 0.02, 0.064, d + 0.02, glow);
     for (const k of [-1, 1]) {
       for (const l of [-1, 1])
@@ -342,6 +271,16 @@ export function arena(renderer: T.WebGLRenderer) {
       : new T.MeshLambertMaterial(color.isTexture ? { map: color } : { color });
     const mesh = new T.InstancedMesh(geo, mat, matrices.length);
     matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.receiveShadow = !mat.isMeshBasicMaterial;
+    mesh.castShadow =
+      mesh.receiveShadow &&
+      matrices.some(
+        (m) =>
+          m.elements[13] > 0.22 &&
+          Math.abs(m.elements[12]) < 88 &&
+          Math.abs(m.elements[14]) < 46 &&
+          m.elements[5] < 16,
+      );
     scene.add(mesh);
   }
   function part(
@@ -461,9 +400,8 @@ export function arena(renderer: T.WebGLRenderer) {
       renderer.render(scene, cam);
     },
     dispose() {
-      const items = new Set<{ dispose: () => void }>([
-        scene.background as T.Texture,
-      ]);
+      disposeDaylight();
+      const items = new Set<{ dispose: () => void }>();
       scene.traverse((o) => {
         if (o instanceof T.Mesh) {
           items.add(o.geometry);
