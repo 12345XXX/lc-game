@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>冠捷大厦 · 街景对比</title>
+  <style>
+    body {
+      background: #0c1928;
+      color: #eef6fa;
+      margin: 4vh auto;
+      width: min(94vw, 1240px);
+      font: 16px system-ui;
+    }
+    h1 {
+      font-size: clamp(24px, 3vw, 38px);
+      margin: 0;
+    }
+    header,
+    nav,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      background: #203750;
+      border: 0;
+      border-radius: 6px;
+      padding: 8px 15px;
+    }
+    button[aria-pressed="true"] {
+      background: #65ffe3;
+      color: #0e2332;
+    }
+    figure {
+      position: relative;
+      margin: 16px 0;
+      aspect-ratio: 1240/760;
+      --cut: 44%;
+    }
+    img,
+    figure input {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      inset: 0;
+      margin: 0;
+    }
+    #old {
+      clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+    }
+    figure:after {
+      content: "";
+      position: absolute;
+      left: var(--cut);
+      bottom: 0;
+      top: 0;
+      border-left: 2px solid #fff;
+      pointer-events: none;
+    }
+    figure input {
+      opacity: 0;
+      cursor: ew-resize;
+    }
+    figure:focus-within {
+      outline: 2px solid #65ffe3;
+    }
+    footer {
+      color: #b8cede;
+      font-size: 14px;
+    }
+  </style>
+  <header>
+    <h1>冠捷大厦 · 街景对比</h1>
+    <nav>
+      <button data-view="intro">街角全景</button
+      ><button data-view="street">玻璃幕墙</button
+      ><button data-view="residential">对街底商</button>
+    </nav>
+  </header>
+  <figure>
+    <img id="current" alt="新版" /><img id="old" alt="原版" /><input
+      aria-label="原版画面占比"
+      type="range"
+      min="0"
+      max="100"
+      value="44"
+    />
+  </figure>
+  <footer>
+    <b>← 原版</b><span>拖动画面或按左右键对比同机位截图</span><b>新版 →</b>
+  </footer>
+  <script>
+    const buttons = document.querySelectorAll("button");
+    const slider = document.querySelector("input");
+    slider.oninput = () =>
+      slider.parentElement.style.setProperty("--cut", slider.value + "%");
+    buttons.forEach(
+      (button) =>
+        (button.onclick = () => {
+          const name = button.dataset.view;
+          document.querySelector("#old").src = name + "-before.jpg";
+          document.querySelector("#current").src =
+            name === "intro" ? "../pulse-intro.jpg" : name + ".jpg";
+          buttons.forEach((b) =>
+            b.setAttribute("aria-pressed", String(b === button)),
+          );
+        }),
+    );
+    buttons[0].click();
+  </script>
+</html>
