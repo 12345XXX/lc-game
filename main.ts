@@ -125,26 +125,29 @@ const buffer = new InputBuffer();
 const vehicles = new Map(),
   keys = new Set();
 let fighting = false;
-$("fight").onclick = async () => {
+$("fight").onclick = () => openMode(false);
+$("pulseMode").onclick = () => openMode(true);
+async function openMode(pulse: boolean) {
   if (fighting || sock || racing) return;
   fighting = true;
   keys.clear();
   buffer.reset();
   try {
-    const { openFight } = await import("./fight/ui.ts");
+    const open = pulse ? (await import("./pulse/ui.ts")).openPulse : (await import("./fight/ui.ts")).openFight;
     $("garage").hidden = true;
-    openFight(() => {
+    open(() => {
       fighting = false;
       $("garage").hidden = false;
       keys.clear();
       buffer.reset();
-    });
+      resize();
+    }, renderer);
   } catch (error) {
     fighting = false;
     $("garage").hidden = false;
     console.error(error);
   }
-};
+}
 window.onkeydown = (e) => {
   if (fighting) return;
   if (e.target.tagName === "INPUT" || $("manual").hasAttribute("open")) return;

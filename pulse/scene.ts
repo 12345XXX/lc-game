@@ -1,0 +1,369 @@
+import * as T from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { district } from "../district.ts";
+import { point } from "../race.ts";
+import { paint, label } from "../model.ts";
+import blocks from "../blocks.json";
+import { covers, Match } from "./game.ts";
+
+const dark = 0x162536,
+  cyan = 0x38ffe5,
+  orange = 0xff5024,
+  white = 0xe4eaed;
+export function arena(renderer: T.WebGLRenderer) {
+  const scene = new T.Scene(),
+    cam = new T.PerspectiveCamera(72, 1, 0.035, 440);
+  scene.add(cam, new T.HemisphereLight(0xe7f3ff, 0xe3d2bf, 1.78));
+  const sun = new T.DirectionalLight(0xffecd0, 2.05);
+  sun.position.set(-30, 46, -25);
+  scene.add(sun);
+  scene.fog = new T.FogExp2(0xc6d7e3, 0.0044);
+  scene.background = paint(4, 512, (g) => {
+    const grad = g.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, "#508dc9");
+    grad.addColorStop(0.58, "#d1e6f2");
+    grad.addColorStop(1, "#fff4dc");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 4, 512);
+  });
+  const cube = new T.BoxGeometry(),
+    round = new RoundedBoxGeometry(1, 1, 1, 2, 0.16),
+    sphere = new T.IcosahedronGeometry(1, 1);
+  const batches = new Map<
+    string,
+    { geo: T.BufferGeometry; color: any; matrices: T.Matrix4[] }
+  >();
+  function box(x, y, z, w, h, d, color, a = 0, geo: T.BufferGeometry = cube) {
+    const key = geo.id + ":" + (color.uuid || color);
+    if (!batches.has(key)) batches.set(key, { geo, color, matrices: [] });
+    const matrix = new T.Matrix4()
+      .makeRotationY(-a)
+      .scale(new T.Vector3(w, h, d))
+      .setPosition(x, y, z);
+    batches.get(key).matrices.push(matrix);
+  }
+  const origin = point(85, 0),
+    c = Math.cos(origin.angle),
+    s = Math.sin(origin.angle);
+  function world(x, y, z, w, h, d, color, a = 0, geo?) {
+    const u = (x - origin.x) * c + (z - origin.z) * s,
+      v = (z - origin.z) * c - (x - origin.x) * s;
+    if (
+      Math.abs(u) < 330 &&
+      Math.abs(v) < 130 &&
+      !(Math.abs(u) < 30 && Math.abs(v) < 18 && y > 0)
+    )
+      box(u, y, v, w, h, d, color, a - origin.angle, geo);
+  }
+  function road(t, l, y, w, h, d, color, geo?) {
+    const p = point(t, l);
+    world(p.x, y, p.z, w, h, d, color, p.angle, geo);
+  }
+  const front = district(world, road, () => {});
+  for (const [name, pts] of blocks)
+    if (name === "冠捷大厦" || name === "凯德MALL" || name === "太阳宫广场")
+      front(
+        name,
+        pts,
+        name === "冠捷大厦" ? 65 : name === "凯德MALL" ? 27 : 17,
+      );
+  let seed = 132;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const flats = paint(512, 512, (g) => {
+    g.fillStyle = "#bba797";
+    g.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 512; y += 32)
+      for (let x = 0; x < 512; x += 32) {
+        g.fillStyle = rand() > 0.55 ? "#374656" : "#637a8a";
+        g.fillRect(x + 4, y + 4, 21, 20);
+        g.fillStyle = "#ddd3c5";
+        g.fillRect(x + 12, y + 4, 2, 20);
+        g.fillRect(x, y + 26, 32, 3);
+      }
+  });
+  for (let i = -7; i <= 8; i++) {
+    const h = 38 + rand() * 42;
+    box(i * 29, h / 2, -64 - rand() * 24, 26, h, 24, flats);
+    if (Math.abs(i) > 1) box(i * 29, h / 2, 78, 25, h, 22, flats);
+  }
+  box(0, -0.3, 0, 820, 0.4, 700, 0xada99e);
+  const asphalt = paint(1024, 1024, (g) => {
+    g.fillStyle = "#5a5b60";
+    g.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 190000; i++) {
+      g.fillStyle = i % 2 ? "#00000020" : "#ffffff19";
+      g.fillRect(rand() * 1024, rand() * 1024, 2, 2);
+    }
+    for (let i = 0; i < 300; i++) {
+      g.fillStyle = "#00000006";
+      g.fillRect(rand() * 1024, rand() * 1024, rand() * 96, 2);
+    }
+  });
+  asphalt.wrapS = asphalt.wrapT = T.RepeatWrapping;
+  asphalt.repeat.set(22, 2);
+  box(48, -0.056, 0, 380, 0.1, 38, asphalt);
+  for (const side of [-1, 1]) {
+    box(50, 0, 0.15 * side, 380, 0.012, 0.09, 0xffc850);
+    box(50, 0, side * 11, 380, 0.012, 0.16, white);
+    box(50, 0.07, side * 19, 380, 0.16, 0.3, 0xcccac6);
+    for (let i = -90; i < 224; i += 6)
+      for (const z of [3.6, 7.2, 15])
+        box(i, 0, side * z, 3, 0.01, 0.13, 0xdadbd6);
+    for (let i = -11; i <= 11; i++)
+      box(side * 34, 0.004, i * 1.52, 4, 0.012, 0.68, white);
+    for (let i = -90; i < 160; i += 9) {
+      const z = side * 21;
+      box(i, 2.8, z, 0.33, 5.6, 0.33, 0x504539);
+      box(i, 0.58, z, 0.35, 1.16, 0.35, white);
+      for (let j = 0; j < 17; j++)
+        box(
+          i + rand() * 4 - 2,
+          4 + rand() * 3,
+          z + rand() * 3 - 1.5,
+          1 + rand(),
+          1 + rand(),
+          1 + rand(),
+          [0x405d35, 0x698840, 0x889845][j % 3],
+          rand(),
+          sphere,
+        );
+      if (i % 27 === 0) {
+        box(i + 2, 4, z, 0.14, 8, 0.14, 0x61717b);
+        for (const k of [-1, 1]) {
+          box(i + 2 + k * 0.77, 8, z, 1.65, 0.12, 0.18, 0x596777);
+          box(i + 2 + k * 1.47, 8, z, 0.65, 0.24, 0.53, white);
+          for (let j = 0; j < 3; j++) {
+            box(
+              i + 2 + k * 0.62,
+              5 - j * 0.73,
+              z,
+              0.36,
+              0.26,
+              0.34,
+              0xcd2418,
+              0,
+              sphere,
+            );
+            box(
+              i + 2 + k * 0.62,
+              4.65 - j * 0.73,
+              z,
+              0.06,
+              0.2,
+              0.06,
+              0xffb021,
+            );
+          }
+        }
+      }
+      if (i % 27 !== 0) {
+        const col = [0x293844, 0xe9e6e1, 0x798e9d][Math.floor(rand() * 3)];
+        box(i, 0.56, side * 24, 4.7, 0.84, 1.95, col, 0, round);
+        box(i, 1.11, side * 24, 3, 0.8, 1.8, 0x243543, 0, round);
+        box(i, 1.5, side * 24, 2.7, 0.1, 1.79, col);
+        for (const k of [-1, 1])
+          box(i + k * 1.48, 0.37, side * 24, 0.72, 0.72, 2, 0x181b20, 0, round);
+      }
+    }
+  }
+  const sign = paint(180, 900, (g) => {
+    g.fillStyle = "#18202a";
+    g.fillRect(0, 0, 180, 900);
+    g.fillStyle = "white";
+    g.font = "116px serif";
+    [..."冠捷大厦"].forEach((t, i) => g.fillText(t, 32, 154 + i * 180));
+  });
+  box(-27, 4, 23, 1.68, 8, 0.8, dark);
+  box(-27, 4, 22.57, 1.62, 7.98, 0.06, sign);
+  box(-15, 6, 27, 7.2, 1.5, 0.15, label("太阳宫中路", "#125296"));
+  for (const k of [-1, 1]) box(-15 + k * 3, 3, 27, 0.1, 6, 0.1, dark);
+  for (let i = -88; i < 180; i++)
+    if (Math.abs(i) > 40) {
+      box(i, 0.55, 0, 0.06, 1.1, 0.06, white);
+      for (const y of [0.14, 1]) box(i, y, 0, 1, 0.07, 0.07, white);
+    }
+  const glow = new T.MeshBasicMaterial({ color: cyan });
+  for (const k of [-1, 1]) {
+    box(0, 0.045, k * 17, 58, 0.09, 0.17, glow);
+    box(k * 29, 0.045, 0, 0.17, 0.09, 34, glow);
+    for (let i = -28; i <= 28; i += 4)
+      box(i, 0.35, k * 17, 0.14, 0.7, 0.14, glow);
+    for (let i = -16; i <= 16; i += 4)
+      box(k * 29, 0.35, i, 0.14, 0.7, 0.14, glow);
+  }
+  const shade = new T.MeshBasicMaterial({
+    color: 0x111625,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+  });
+  for (const [i, b] of covers.entries()) {
+    const { x, z } = b.getCenter(new T.Vector3()),
+      { x: w, z: d } = b.getSize(new T.Vector3());
+    box(x, 1.225, z, w, 2.45, d, dark, 0, round);
+    box(x + 0.64, 0.017, z + 0.55, w + 1.2, 0.002, d + 1, shade);
+    for (const y of [0.29, 2.17]) box(x, y, z, w + 0.02, 0.064, d + 0.02, glow);
+    for (const k of [-1, 1]) {
+      for (const l of [-1, 1])
+        box(
+          x + k * (w / 2 - 0.2),
+          1.23,
+          z + l * (d / 2 - 0.2),
+          0.42,
+          2.44,
+          0.42,
+          0x7794a3,
+          0,
+          round,
+        );
+      box(x, 1.24, z + (k * d) / 2, w - 0.95, 1.54, 0.04, 0x304359);
+      box(
+        x,
+        1.24,
+        z + k * (d / 2 + 0.04),
+        Math.min(w - 1, 2.7),
+        0.65,
+        0.05,
+        label("PULSE   /   0" + (i + 1), "#25374e", "#8affed"),
+      );
+    }
+  }
+  for (const { geo, color, matrices } of batches.values()) {
+    const mat = color.isMaterial
+      ? color
+      : new T.MeshLambertMaterial(color.isTexture ? { map: color } : { color });
+    const mesh = new T.InstancedMesh(geo, mat, matrices.length);
+    matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+    scene.add(mesh);
+  }
+  function part(
+    parent,
+    x,
+    y,
+    z,
+    w,
+    h,
+    d,
+    color,
+    geo: T.BufferGeometry = round,
+  ) {
+    const mesh = new T.Mesh(
+      geo,
+      color.isMaterial
+        ? color
+        : new T.MeshStandardMaterial({
+            color,
+            metalness: 0.24,
+            roughness: 0.48,
+          }),
+    );
+    mesh.position.set(x, y, z);
+    mesh.scale.set(w, h, d);
+    parent.add(mesh);
+    return mesh;
+  }
+  const hot = new T.MeshBasicMaterial({ color: 0xff4315 });
+  const drones = Array.from({ length: 4 }, () => {
+    const body = new T.Group();
+    scene.add(body);
+    const head = part(body, 0, 0.23, 0, 1.04, 0.73, 0.86, orange);
+    part(body, 0, 0.23, 0.36, 0.95, 0.46, 0.22, dark);
+    part(body, 0, 0.24, 0.48, 0.64, 0.1, 0.04, hot);
+    part(body, 0, -0.38, 0, 0.72, 0.47, 0.6, dark);
+    part(body, 0, -0.33, 0.31, 0.44, 0.26, 0.08, hot);
+    for (const k of [-1, 1]) {
+      part(body, k * 0.57, -0.22, 0, 0.26, 0.64, 0.45, white);
+      part(body, k * 0.57, -0.56, 0, 0.22, 0.14, 0.34, hot);
+    }
+    const ring = part(
+      body,
+      0,
+      0.01,
+      0,
+      1,
+      1,
+      1,
+      hot,
+      new T.TorusGeometry(0.9, 0.025, 6, 36),
+    );
+    ring.rotation.x = 1.28;
+    const shadow = part(scene, 0, 0.025, 0, 0.87, 0.005, 0.67, shade, sphere);
+    return { body, head, shadow };
+  });
+  const gun = new T.Group();
+  cam.add(gun);
+  part(gun, 0, 0, 0, 0.156, 0.17, 0.44, dark);
+  part(gun, 0, 0.05, -0.07, 0.164, 0.084, 0.32, white);
+  part(gun, 0, 0.1, -0.08, 0.04, 0.017, 0.28, glow);
+  part(gun, 0, 0, -0.26, 0.12, 0.12, 0.18, dark);
+  part(gun, 0, 0, -0.29, 0.126, 0.13, 0.04, glow);
+  part(gun, 0, 0, 0.22, 0.13, 0.12, 0.02, 0x304359);
+  for (let i = 0; i < 4; i++)
+    part(gun, -0.044 + i * 0.029, 0.01, 0.234, 0.016, 0.056, 0.01, glow);
+  for (const k of [-1, 1])
+    part(gun, k * 0.083, -0.018, -0.02, 0.024, 0.05, 0.32, orange);
+  const beams = Array.from({ length: 6 }, () => ({
+    mesh: part(scene, 0, 0, 0, 1, 1, 1, glow, cube),
+    ttl: 0,
+  }));
+  let index = 0,
+    kick = 0;
+  return {
+    beam(type: string, a: T.Vector3, b: T.Vector3) {
+      const enemy = type === "damage";
+      if (!enemy) {
+        kick = 0.08;
+        a = gun.localToWorld(new T.Vector3(0, 0, -0.35));
+      } else b = b.clone().lerp(a, 0.1);
+      const beam = beams[index++ % beams.length];
+      beam.ttl = 0.095;
+      const m = beam.mesh;
+      m.material = enemy ? hot : glow;
+      m.position.lerpVectors(a, b, 0.5);
+      m.scale.set(0.03, 0.03, a.distanceTo(b));
+      m.lookAt(b);
+    },
+    draw(m: Match, dt: number, menu: boolean) {
+      cam.aspect = innerWidth / innerHeight;
+      cam.updateProjectionMatrix();
+      cam.position.set(m.player.x, 1.55, m.player.z);
+      cam.rotation.set(m.pitch, m.yaw, 0, "YXZ");
+      if (menu) {
+        cam.position.set(-39, 3, -17);
+        cam.lookAt(2, 15, 32);
+      }
+      gun.visible = !menu;
+      kick = Math.max(0, kick - dt);
+      gun.position.set(
+        0.23,
+        -0.23 - 0.14 * Math.sin((Math.PI * m.reload) / 1.15),
+        -0.49 + kick,
+      );
+      gun.rotation.set(kick, 0.17, -m.reload * 0.36);
+      for (const beam of beams) beam.mesh.visible = (beam.ttl -= dt) > 0;
+      drones.forEach(({ body, head, shadow }, i) => {
+        const b = m.bots[i];
+        body.visible = shadow.visible = !b.wait;
+        body.position.set(b.x, 1.55 + 0.09 * Math.sin(4 * m.time + i), b.z);
+        shadow.position.set(b.x, 0.025, b.z);
+        body.lookAt(m.player.x, 1.55, m.player.z);
+        head.material.emissive.setHex(b.flash ? 0xffefcc : 0);
+      });
+      renderer.render(scene, cam);
+    },
+    dispose() {
+      const items = new Set<{ dispose: () => void }>([
+        scene.background as T.Texture,
+      ]);
+      scene.traverse((o) => {
+        if (o instanceof T.Mesh) {
+          items.add(o.geometry);
+          items.add(o.material);
+          if (o.material.map) items.add(o.material.map);
+          if (o instanceof T.InstancedMesh) items.add(o);
+        }
+      });
+      items.forEach((o) => o.dispose());
+    },
+  };
+}
