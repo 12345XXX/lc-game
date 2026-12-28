@@ -6,7 +6,10 @@ export function pavement(box: Place, rand: () => number) {
     const data = g.createImageData(2048, 2048);
     for (let i = 0; i < data.data.length; i += 4) {
       const v = 94 + (rand() + rand() - 1) * 55;
-      data.data.set([v, v - 1, v + 2, 255], i);
+      data.data[i] = v;
+      data.data[i + 1] = v - 1;
+      data.data[i + 2] = v + 2;
+      data.data[i + 3] = 255;
     }
     g.putImageData(data, 0, 0);
     for (let n = 0; n < 460; n++) {

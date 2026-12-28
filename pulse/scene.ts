@@ -105,6 +105,26 @@ export function arena(renderer: T.WebGLRenderer) {
   verge(box, rand);
   pavement(box, rand);
   box(0, -0.3, 0, 820, 0.4, 700, 0xada99e);
+  const cabin = new T.BoxGeometry();
+  const vertices = cabin.attributes.position;
+  for (let j = 0; j < vertices.count; j++)
+    if (vertices.getY(j) > 0) {
+      vertices.setX(j, vertices.getX(j) * 0.68 + 0.07);
+      vertices.setZ(j, vertices.getZ(j) * 0.84);
+    }
+  cabin.computeVertexNormals();
+  const autoGlass = paint(128, 64, (g) => {
+    const sky = g.createLinearGradient(0, 0, 0, 64);
+    sky.addColorStop(0, "#95b1c6");
+    sky.addColorStop(0.42, "#465467");
+    sky.addColorStop(0.5, "#29313a");
+    sky.addColorStop(1, "#121e26");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 128, 64);
+    g.fillStyle = "#142029";
+    g.fillRect(64, 0, 5, 64);
+    g.fillRect(106, 0, 3, 64);
+  });
   const tire = new T.CylinderGeometry(1, 1, 1, 16).rotateX(Math.PI / 2);
   const contact = new T.MeshBasicMaterial({
     transparent: true,
@@ -121,7 +141,25 @@ export function arena(renderer: T.WebGLRenderer) {
   for (const side of [-1, 1]) {
     for (let i = -5; i <= 5; i++) {
       const h = 25 + rand() * 58;
-      box(side * (175 + rand() * 72), h / 2, i * 28, 22, h, 24, flats);
+      const center = side * (172 + rand() * 72),
+        z = i * 28;
+      const height = i === 0 ? 18 : h;
+      box(center, height / 2, z, 22, height, 24, i % 3 === 0 ? glazing : flats);
+      box(center, height + 1, z, 17, 2, 14, 0x8e8985);
+      for (let j = -1; j <= 1; j++) {
+        box(
+          center - side * 11,
+          height * 0.46,
+          z + j * 7,
+          2,
+          height * 0.92,
+          1.6,
+          0xa59689,
+        );
+        box(center - side * 10, height + 2, z + j * 7, 1, 4, 1, 0xe2d6c9);
+      }
+      box(center - side * 10, height + 4, z, 2, 0.75, 17, 0xe2d6c9);
+      box(side * 258, h * 0.38, i * 28 + 10, 26, h * 0.76, 34, glazing);
     }
     box(0, -0.052, side * 24, 245, 0.06, 8, 0x68696d);
     for (let i = -80; i < 100; i += 3)
@@ -135,6 +173,25 @@ export function arena(renderer: T.WebGLRenderer) {
         box(i, 0, side * z, 3, 0.01, 0.13, 0xdadbd6);
     for (let i = -11; i <= 11; i++)
       box(side * 34, 0.004, i * 1.52, 4, 0.012, 0.68, white);
+    // Keep traffic and signal poles outside the playable rectangle.
+    for (const distance of [49, 112]) {
+      const x = side * distance;
+      box(x, 3.43, side * 12, 0.22, 6.86, 0.22, 0x717b82);
+      box(x, 6.76, side * 8, 0.16, 0.19, 8.1, 0x717b82);
+      box(x, 6.25, side * 5, 0.23, 1.24, 0.47, 0x1b2225);
+      for (let lamp = 0; lamp < 3; lamp++)
+        box(
+          x - side * 0.14,
+          6.64 - lamp * 0.38,
+          side * 5,
+          0.064,
+          0.142,
+          0.142,
+          lamp === 0 ? 0xff3720 : 0x393b3d,
+          0,
+          sphere,
+        );
+    }
     for (let i = -90; i < 160; i += 9) {
       const z = side * 21;
       if (i % 27 === 0) {
@@ -166,12 +223,16 @@ export function arena(renderer: T.WebGLRenderer) {
           }
         }
       }
-      if (i % 27 !== 0) {
+      if (i % 27 !== 0 && !(side === 1 && Math.abs(i) < 8)) {
         const col = [0x293844, 0xe9e6e1, 0x798e9d][Math.floor(rand() * 3)];
         box(i, 0.002, side * 24, 7, 1, 3.5, contact, 0, floor);
         box(i, 0.56, side * 24, 4.7, 0.84, 1.95, col, 0, round);
-        box(i, 1.11, side * 24, 3, 0.8, 1.8, 0x243543, 0, round);
-        box(i, 1.5, side * 24, 2.7, 0.1, 1.79, col);
+        box(i, 1.16, side * 24, 3.45, 0.73, 1.84, autoGlass, 0, cabin);
+        box(i + 0.24, 1.53, side * 24, 2.4, 0.085, 1.61, col);
+        box(i - 0.91, 1.02, side * 22.99, 0.22, 0.14, 0.26, col, 0, round);
+        box(i - 2.35, 0.53, side * 24, 0.055, 0.3, 0.92, 0x242730);
+        for (const f of [-1, 1])
+          box(i + f * 2.38, 0.52, side * 24, 0.06, 0.17, 0.48, 0x365986);
         for (const k of [-1, 1]) {
           box(i + k * 1.48, 0.37, side * 24, 0.37, 0.37, 2, 0x181b20, 0, tire);
           box(
@@ -196,10 +257,19 @@ export function arena(renderer: T.WebGLRenderer) {
           );
           box(i + k * 0.43, 0.79, side * 23.02, 0.22, 0.052, 0.04, 0xb8bac1);
         }
-        box(i, 1.17, side * 24, 0.11, 0.63, 1.83, col);
+        box(i, 1.17, side * 24, 0.08, 0.62, 1.68, col);
       }
     }
   }
+  // The side of the black pylon carries a white arrow above the planting.
+  const arrow = paint(384, 512, (g) => {
+    g.fillStyle = "#21242a";
+    g.fillRect(0, 0, 384, 512);
+    g.fillStyle = "#eeeae1";
+    g.font = "bold 156px sans-serif";
+    g.fillText("→", 100, 314);
+  });
+  box(-27.86, 3.5, 19.55, 0.045, 2, 0.8, arrow, Math.PI);
   const sign = paint(180, 900, (g) => {
     g.fillStyle = "#18202a";
     g.fillRect(0, 0, 180, 900);

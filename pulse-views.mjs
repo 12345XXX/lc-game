@@ -28,8 +28,9 @@ try {
   for (const [name, x, y] of [
     ["street", 0, 0],
     ["residential", 1366, -100],
-    ["mall", -683, 56],
+    ["bridge", -683, 56],
     ["facade", -683, -176],
+    ["mall", -683, 185],
   ]) {
     await p.evaluate(
       ([movementX, movementY]) =>

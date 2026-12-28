@@ -21,8 +21,8 @@ export function daylight(scene: T.Scene) {
   // Only static street furniture, buildings and foliage cast into this map.
   sun.shadow.autoUpdate = false;
   sun.shadow.needsUpdate = true;
-  scene.add(sun, new T.HemisphereLight(0xc7ddff, 0xd4c4b2, 1.18));
-  scene.fog = new T.FogExp2(0xccdae6, 0.0057);
+  scene.add(sun, new T.HemisphereLight(0xc7ddff, 0xe2d5bf, 1.48));
+  scene.fog = new T.FogExp2(0xccdae6, 0.0042);
   const sky = new T.Mesh(
     new T.SphereGeometry(375, 32, 16),
     new T.ShaderMaterial({
@@ -53,7 +53,7 @@ export function daylight(scene: T.Scene) {
   sky.renderOrder = -1;
   scene.add(sky);
   // The west-facing curtain wall follows the first OSM edge, in road coordinates.
-  const glass = new Reflector(new T.PlaneGeometry(71.2, 58.4), {
+  const glass = new Reflector(new T.PlaneGeometry(71.2, 65), {
     textureWidth: 768,
     textureHeight: 512,
     multisample: 0,
@@ -79,9 +79,10 @@ export function daylight(scene: T.Scene) {
         float r=fract(sin(dot(panel,vec2(41.1,77.5)))*4332.63);
         vec2 uv=reflected.xy/reflected.w+(r-.5)*.002;
         vec3 raw=texture2D(tDiffuse,uv).rgb;
-        vec3 col=raw*vec3(.39,.53,.7)*(.78+r*.23)+vec3(.008,.022,.043);
-        if(r>.965)col*=.54;
-        if(r<.025)col+=vec3(.18,.17,.13)*seam(grid.y-.78,.035);
+        vec3 col=pow(raw,vec3(1.22))*vec3(.58,.65,.82)*(.89+r*.16)+vec3(.006,.016,.033);
+        if(r>.965)col*=.68;
+        if(r<.016)col+=vec3(.18,.17,.13)*seam(grid.y-.78,.035);
+        col*=.59+.41*smoothstep(2.5,3.2,grid.y);
         col*=1.-.52*max(seam(grid.x,.018),seam(grid.y,.016));
         vec2 rib=vec2(grid.x/6.+grid.y*3./28.,grid.x/6.-grid.y*3./28.);
         float lines=max(seam(rib.x,.012),seam(rib.y,.012));
@@ -93,7 +94,7 @@ export function daylight(scene: T.Scene) {
       }`,
     },
   });
-  glass.position.set(0, 35.8, 34.43);
+  glass.position.set(0, 32.5, 34.43);
   glass.rotation.y = Math.PI + 0.00548;
   scene.add(glass);
   return () => {
