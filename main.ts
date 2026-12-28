@@ -1,3 +1,4 @@
+import { KartAudio } from "./engine.ts";
 import { Pace } from "./pace.ts";
 import { lookouts } from "./lookouts.ts";
 import { fleet } from "./garage.ts";
@@ -172,6 +173,29 @@ $("fight").onclick = async () => {
     console.error(error);
   }
 };
+const motor = new KartAudio();
+let sound = true;
+try {
+  sound = localStorage.getItem("sun.sound") !== "off";
+} catch {}
+function refreshSound() {
+  for (const id of ["sound", "soundRace"]) {
+    const btn = $(id);
+    btn.textContent = (sound ? "音效 开" : "音效 关") + " · M";
+    btn.setAttribute("aria-pressed", String(sound));
+  }
+}
+function switchSound() {
+  sound = !sound;
+  if (!sound) motor.stop();
+  else if (racing) motor.unlock();
+  try {
+    localStorage.setItem("sun.sound", sound ? "on" : "off");
+  } catch {}
+  refreshSound();
+}
+$("sound").onclick = $("soundRace").onclick = switchSound;
+refreshSound();
 const pausePanel = $("pausePanel") as HTMLDialogElement;
 function pauseSolo() {
   if (
@@ -184,6 +208,7 @@ function pauseSolo() {
     return;
   // Keep held driving keys until keyup. Losing focus still clears them.
   buffer.reset();
+  motor.stop();
   pausePanel.showModal();
 }
 $("pause").onclick = pauseSolo;
@@ -193,7 +218,10 @@ pausePanel.onclose = () => {
   (document.activeElement as HTMLElement)?.blur();
 };
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) pauseSolo();
+  if (document.hidden) {
+    motor.stop();
+    pauseSolo();
+  }
 });
 window.onkeydown = (e) => {
   if (fighting) return;
@@ -203,6 +231,10 @@ window.onkeydown = (e) => {
     !$("result").hidden
   )
     return;
+  if (e.code === "KeyM" && !e.repeat) {
+    switchSound();
+    return;
+  }
   if (tour >= 0) {
     if (e.code === "Escape") view(-1);
     if (e.code === "ArrowRight" || e.code === "ArrowLeft")
@@ -399,6 +431,7 @@ function removeVehicle(v: T.Group) {
   });
 }
 function clearRace() {
+  motor.stop();
   racing = false;
   $("hud").hidden = $("result").hidden = true;
   if (ghost) removeVehicle(ghost);
@@ -420,6 +453,7 @@ $("rematch").onclick = () => {
   }
 };
 function enterRace() {
+  if (sound) motor.unlock();
   (document.activeElement as HTMLElement)?.blur();
   $("lobby").hidden = $("garage").hidden = true;
   $("hud").hidden = false;
@@ -471,6 +505,7 @@ function addKart(p) {
 }
 function connect(code) {
   if (sock) return;
+  if (sound) motor.unlock();
   $("error").textContent = "";
   const ws = (sock = new WebSocket(
     (location.protocol === "https:" ? "wss://" : "ws://") +
@@ -834,6 +869,7 @@ function race(delta) {
   const ranked = entries.filter((p) => !p.left || p.time);
   const rank = standings(ranked).indexOf(me) + 1;
   if (me.time && $("result").hidden) {
+    motor.stop();
     finishRace(me, rank, entries.length, !!sock, trackName, cars);
     if (sock) updateBoard(entries, me, cars);
     $("hud").hidden = true;
@@ -871,6 +907,7 @@ function race(delta) {
     Math.round(me.time ? 0 : Math.abs(local.v) * 3.6),
   );
   instruments();
+  if (!me.time) motor.update(local, tick, sound && !document.hidden);
   if (telemetry && !sock)
     window.dispatchEvent(
       new CustomEvent("lap-sample", { detail: { ...local, tick } }),

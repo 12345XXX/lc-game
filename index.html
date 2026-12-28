@@ -259,6 +259,25 @@
       left: 3%;
       font-size: 13px;
     }
+    #sound {
+      padding: 6px 11px;
+      background: #142941;
+      color: white;
+      font-size: 12px;
+    }
+    #soundRace {
+      position: absolute;
+      top: calc(4% + 102px);
+      right: 3%;
+      background: #0a1d35de;
+      color: white;
+      pointer-events: auto;
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+    #pause[hidden] + #soundRace {
+      top: calc(4% + 58px);
+    }
     #pause {
       position: absolute;
       top: calc(4% + 58px);
@@ -419,7 +438,8 @@
       background: #0a2341dc;
     }
     #action {
-      bottom: 20%;
+      bottom: 5%;
+      white-space: nowrap;
       color: #76ffff;
       border-bottom: 3px solid currentColor;
     }
@@ -427,7 +447,6 @@
       color: #ffe181;
     }
     #action.wall {
-      bottom: 11%;
       color: #ff9e78;
     }
     #next.turnNow {
@@ -458,7 +477,8 @@
         top: 15%;
       }
       #action {
-        bottom: 28%;
+        font-size: 15px;
+        left: 40%;
       }
     }
     #pausePanel,
@@ -515,7 +535,7 @@
     #jetCount {
       position: absolute;
       left: 50%;
-      bottom: calc(20% + 47px);
+      bottom: calc(5% + 47px);
       transform: translateX(-50%);
       font-size: 16px;
       color: #ffecad;
@@ -525,10 +545,15 @@
     }
     @media (max-width: 860px) {
       #jetCount {
-        bottom: calc(28% + 47px);
+        left: 40%;
       }
     }
 
+    @media (max-width: 1180px) {
+      #action:not([hidden]) ~ #hint {
+        display: none;
+      }
+    }
     #pace {
       position: absolute;
       top: calc(18% + 167px);
@@ -869,7 +894,8 @@
       </section>
       <div id="caption"></div>
       <footer>
-        <span>方向键驾驶　 Shift 漂移　 松开再按 ↑ 小喷　 Ctrl 氮气</span
+        <button id="sound"></button
+        ><span>方向键驾驶　 Shift 漂移　 松开再按 ↑ 小喷　 Ctrl 氮气</span
         ><a href="https://www.openstreetmap.org/copyright" target="_blank"
           >地图数据 © OpenStreetMap contributors · ODbL</a
         >
@@ -910,7 +936,7 @@
         ↑ 油门　↓ 刹车 / 倒车　← → 转向　Shift 漂移　R 复位<br />出弯松开
         Shift，松开再按 ↑ 小喷　Ctrl 使用氮气
       </div>
-      <button id="pause">暂停 · Esc</button
+      <button id="pause">暂停 · Esc</button><button id="soundRace"></button
       ><button id="exit" onclick="location.reload()">返回车库</button>
     </div>
     <script type="module" src="/main.ts"></script>
