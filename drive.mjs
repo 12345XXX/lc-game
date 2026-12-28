@@ -7,7 +7,7 @@ const browser = await chromium.launch({
 try {
   const p = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   p.on("pageerror", console.error);
-  await p.goto("http://127.0.0.1:5173");
+  await p.goto(`http://127.0.0.1:${process.env.PORT || 5173}`);
   await p.click("#solo");
   const down = (k) => p.keyboard.down(k),
     up = (k) => p.keyboard.up(k);

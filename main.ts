@@ -1,3 +1,6 @@
+import { recordCrossing, standings, readResults } from "./results.ts";
+import { showHistory, finishRace, updateBoard } from "./scoreboard.ts";
+const trackName = "太阳宫街赛";
 import { InputBuffer } from "./controls.ts";
 import * as T from "three";
 import { kart, mesh } from "./model.ts";
@@ -115,6 +118,7 @@ let racing = false,
   self = 0,
   sock,
   players = [],
+  departed = [],
   tick = 0,
   local = create(),
   seq = 0,
@@ -147,7 +151,12 @@ $("fight").onclick = async () => {
 };
 window.onkeydown = (e) => {
   if (fighting) return;
-  if (e.target.tagName === "INPUT" || $("manual").hasAttribute("open")) return;
+  if (
+    e.target.tagName === "INPUT" ||
+    document.querySelector("dialog[open]") ||
+    !$("result").hidden
+  )
+    return;
   if (tour >= 0) {
     if (e.code === "Escape") view(-1);
     if (e.code === "ArrowRight" || e.code === "ArrowLeft")
@@ -199,6 +208,7 @@ window.onkeyup = (e) => {
 window.onblur = () => {
   keys.clear();
   buffer.reset();
+  if (racing && sock?.readyState === 1) sock.send(JSON.stringify(input()));
 };
 function input() {
   return { ...buffer.next(), seq: ++seq };
@@ -214,10 +224,41 @@ function controls() {
     reset: down("KeyR"),
   };
 }
+let personalLap = 0;
+function removeVehicle(v: T.Group) {
+  track.remove(v);
+  v.traverse((obj) => {
+    if (obj instanceof T.Mesh) {
+      obj.geometry.dispose();
+      obj.material.map?.dispose();
+      obj.material.dispose();
+    }
+  });
+}
+function clearRace() {
+  racing = false;
+  $("hud").hidden = $("result").hidden = true;
+  vehicles.forEach(removeVehicle);
+  vehicles.clear();
+  keys.clear();
+  buffer.reset();
+  history = [];
+  departed = [];
+}
+$("recordsOpen").onclick = () => showHistory(trackName, cars);
+$("rematch").onclick = () => {
+  if (sock) sock.send(JSON.stringify({ rematch: true }));
+  else {
+    clearRace();
+    $("solo").click();
+  }
+};
 function enterRace() {
+  (document.activeElement as HTMLElement)?.blur();
   $("lobby").hidden = $("garage").hidden = true;
   $("hud").hidden = false;
   racing = true;
+  personalLap = readResults(trackName).fastest;
   buffer.reset(controls());
   camAngle = undefined;
   camera.fov = 60;
@@ -245,10 +286,7 @@ function connect(code) {
       $("error").textContent = "连接已断开，请重新进入";
       $("garage").hidden = false;
       $("hud").hidden = $("lobby").hidden = true;
-      racing = false;
-      vehicles.forEach((v) => track.remove(v));
-      vehicles.clear();
-      history = [];
+      clearRace();
     }
   };
   ws.onmessage = (e) => {
@@ -266,8 +304,11 @@ function connect(code) {
       return;
     }
     players = m.players;
+    departed = m.departed ?? [];
     tick = m.tick;
     if (!m.started) {
+      if (racing) clearRace();
+      $("garage").hidden = true;
       $("lobby").hidden = false;
       $("names").innerHTML = players
         .map(
@@ -288,11 +329,13 @@ function connect(code) {
     if (!racing) enterRace();
     for (const [id, v] of vehicles)
       if (!players.some((p) => p.id === id)) {
-        track.remove(v);
+        removeVehicle(v);
         vehicles.delete(id);
       }
     for (const p of players) if (!vehicles.has(p.id)) addKart(p);
     const me = players.find((p) => p.id === self);
+    if (me.time && !$("result").hidden)
+      updateBoard([...players, ...departed], me, cars);
     history = history.filter((i) => i.seq > me.ack);
     local = { ...me.s };
     if (tick > 0) history.forEach((i) => step(local, i));
@@ -303,7 +346,7 @@ $("solo").onclick = () => {
   self = 0;
   tick = -180;
   local = create();
-  players = [{ id: 0, car: k, s: local, time: 0 }];
+  players = [{ id: 0, car: k, s: local, time: 0, laps: [] }];
   addKart(players[0]);
   enterRace();
 };
@@ -391,12 +434,16 @@ function advanceTo(now: number) {
     if (!sock) {
       if (!players[0].time && ++tick > 0) {
         step(local, input());
-        if (local.d >= finish) players[0].time = tick;
+        recordCrossing(players[0], local.d, L, tick);
       }
-    } else if (sock.readyState === 1) {
+    } else if (sock.readyState === 1 && $("result").hidden) {
       const i = input();
       sock.send(JSON.stringify(i));
       if (tick > 0) {
+        if (history.length >= 180) {
+          sock.close();
+          return;
+        }
         history.push(i);
         step(local, i);
       }
@@ -404,6 +451,7 @@ function advanceTo(now: number) {
   }
 }
 function race(delta) {
+  if (!$("result").hidden) return;
   advanceTo(performance.now());
   g.clearRect(0, 0, 206, 160);
 
@@ -471,20 +519,38 @@ function race(delta) {
   g.arc(...dot(local.d), 5, 0, 7);
   g.fillStyle = "#ff4620";
   g.fill();
+  const entries = [...players, ...departed];
   const rank =
-    1 +
-    players.filter((p) =>
-      me.time ? p.time && p.time < me.time : p.s.d > me.s.d,
-    ).length;
+    standings(entries.filter((p) => !p.left || p.time)).indexOf(me) + 1;
+  if (me.time && $("result").hidden) {
+    finishRace(me, rank, entries.length, !!sock, trackName, cars);
+    if (sock) updateBoard(entries, me, cars);
+    $("hud").hidden = true;
+  }
   $("stats").textContent =
     "第 " +
     rank +
     " / " +
-    players.length +
+    entries.length +
     " 名　·　" +
     Math.min(3, 1 + Math.floor(Math.max(0, local.d) / L)) +
     " / 3 圈　" +
     clock(me.time || Math.max(0, tick));
+  const split = me.laps.at(-1);
+  const sinceLine = tick - me.laps.reduce((sum, lap) => sum + lap, 0);
+  $("split").hidden = !split || sinceLine > 180;
+  if (!$("split").hidden) {
+    const best = Math.min(personalLap || Infinity, ...me.laps.slice(0, -1));
+    const diff = split - best;
+    $("split").textContent =
+      "第 " +
+      me.laps.length +
+      " 圈　" +
+      clock(split) +
+      (Number.isFinite(best)
+        ? "　" + (diff > 0 ? "+" : "") + (diff / 60).toFixed(2) + " s"
+        : "");
+  }
   const centerMessage = me.time
     ? "完赛  #" + rank + "\n" + clock(me.time)
     : tick <= 0

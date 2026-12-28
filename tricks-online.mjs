@@ -9,7 +9,7 @@ try {
   let code = "";
   for (const car of [0, 1, 2]) {
     const socket = new WebSocket(
-      process.env.RACE_URL ?? "ws://127.0.0.1:5173/race",
+      process.env.RACE_URL ?? `ws://127.0.0.1:${process.env.PORT || 5173}/race`,
     );
     clients.push(socket);
     await once(socket, "open");

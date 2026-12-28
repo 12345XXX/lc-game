@@ -4,7 +4,8 @@ import { WebSocketServer } from "ws";
 import { readFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { randomInt } from "node:crypto";
-import { blank, create, step, finish } from "./race.ts";
+import { blank, create, step, L } from "./race.ts";
+import { recordCrossing } from "./results.ts";
 function productionHandler() {
   const files = new Map();
   for (const path of [
@@ -50,7 +51,23 @@ const http = createServer(
     : (
         await (
           await import("vite")
-        ).createServer({ server: { middlewareMode: true, hmr: false } })
+        ).createServer({
+          server: { middlewareMode: true, hmr: false, ws: false },
+          plugins: [
+            {
+              name: "no-live-reload",
+              transformIndexHtml: {
+                order: "post",
+                handler(html) {
+                  return html.replace(
+                    '<script type="module" src="/@vite/client"></script>',
+                    "",
+                  );
+                },
+              },
+            },
+          ],
+        })
       ).middlewares,
 );
 const ws = new WebSocketServer({
@@ -64,6 +81,23 @@ const ws = new WebSocketServer({
     req.headers.origin === "https://" + req.headers.host,
 });
 const rooms = new Map();
+function returnToLobby(room) {
+  if (!room.started || ![...room.players.values()].every((p: any) => p.ready))
+    return;
+  room.started = false;
+  room.departed = [];
+  room.tick = 0;
+  for (const p of room.players.values()) {
+    Object.assign(p, {
+      s: create(),
+      input: blank(),
+      pending: [],
+      laps: [],
+      time: 0,
+      ready: false,
+    });
+  }
+}
 let id = 0;
 ws.on("connection", (socket) => {
   if (ws.clients.size > 128) return socket.close(1013);
@@ -103,7 +137,13 @@ ws.on("connection", (socket) => {
         do {
           code = String(randomInt(1000, 10000));
         } while (rooms.has(code) || fights.has(code));
-        room = { code, players: new Map(), tick: 0, started: false };
+        room = {
+          code,
+          departed: [],
+          players: new Map(),
+          tick: 0,
+          started: false,
+        };
         rooms.set(code, room);
       }
       p = {
@@ -114,6 +154,8 @@ ws.on("connection", (socket) => {
         s: create(),
         ack: 0,
         time: 0,
+        laps: [],
+        ready: false,
       };
       room.players.set(socket, p);
       socket.send(JSON.stringify({ id: p.id, code }));
@@ -126,6 +168,11 @@ ws.on("connection", (socket) => {
       room.tick = -180;
       let n = 0;
       for (const v of room.players.values()) v.s = create(n++);
+    } else if (p.time) {
+      if (m.rematch) {
+        p.ready = true;
+        returnToLobby(room);
+      }
     } else if (Number.isSafeInteger(m.seq) && m.seq > p.ack) {
       const nextInput = {
         seq: m.seq,
@@ -148,6 +195,16 @@ ws.on("connection", (socket) => {
   socket.on("close", () => {
     if (p) {
       room.players.delete(socket);
+      if (room.started)
+        room.departed.push({
+          id: p.id,
+          car: p.car,
+          time: p.time,
+          laps: p.laps,
+          s: { d: p.s.d },
+          left: true,
+        });
+      returnToLobby(room);
       if (!room.players.size) rooms.delete(room.code);
     }
   });
@@ -168,19 +225,24 @@ setInterval(() => {
             p.ack = p.input.seq;
           }
           step(p.s, p.input);
-          if (!p.time && p.s.d >= finish) p.time = r.tick;
+          recordCrossing(p, p.s.d, L, r.tick);
         }
       if (r.tick % 3 === 0) {
         const msg = JSON.stringify({
           tick: r.tick,
           started: r.started,
-          players: [...r.players.values()].map(({ id, car, s, time, ack }) => ({
-            id,
-            car,
-            s,
-            time,
-            ack,
-          })),
+          departed: r.departed,
+          players: [...r.players.values()].map(
+            ({ id, car, s, time, ack, laps, ready }) => ({
+              laps,
+              ready,
+              id,
+              car,
+              s,
+              time,
+              ack,
+            }),
+          ),
         });
         for (const sock of r.players.keys())
           if (sock.readyState === 1 && sock.bufferedAmount < 32000)

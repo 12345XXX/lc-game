@@ -495,6 +495,110 @@
         bottom: calc(28% + 47px);
       }
     }
+
+    #split {
+      position: absolute;
+      top: calc(4% + 60px);
+      left: 3%;
+      padding: 8px 15px;
+      border-radius: 10px;
+      color: #9cf9e8;
+      background: #102e47ee;
+    }
+    #result {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #0a2338a8;
+      z-index: 5;
+      backdrop-filter: blur(6px);
+    }
+    #result article,
+    #records {
+      width: min(550px, 94vw);
+      border: 0;
+      border-radius: 24px;
+      background: #fffdf4;
+      color: #12253d;
+      padding: 26px;
+      max-height: 94vh;
+      overflow: auto;
+      box-shadow: 0 14px 60px #08182833;
+      font-variant-numeric: tabular-nums;
+    }
+    #records::backdrop {
+      background: #0a2338aa;
+    }
+    #records form {
+      float: right;
+    }
+    #records summary {
+      cursor: pointer;
+      padding: 14px 0;
+      border-top: 1px solid #16395422;
+      font-size: 14px;
+    }
+    #result h2 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 8px 0;
+    }
+    #total {
+      font: italic 900 46px Arial;
+      color: #112d49;
+    }
+    #badge {
+      color: #ca3912;
+    }
+    #splits {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .scoreRow {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .scoreRow.mine {
+      background: #d7f4ee;
+      border-radius: 8px;
+    }
+    #splits .scoreRow {
+      flex: 1;
+      flex-direction: column;
+      background: #e8edf0;
+      border-radius: 10px;
+      font: bold 20px Arial;
+      gap: 5px;
+    }
+    #splits .scoreRow.quick {
+      background: #123858;
+      color: #8af8e6;
+    }
+    #splits span:first-child {
+      font-size: 11px;
+      letter-spacing: 1px;
+    }
+    #benchmark,
+    #personal {
+      font-size: 14px;
+      color: #455d72;
+    }
+    #result .row {
+      margin-top: 16px;
+    }
+    #rematch:disabled {
+      background: #405169;
+      cursor: wait;
+    }
+    #recordsOpen {
+      padding: 8px 14px;
+    }
   </style>
   <body>
     <dialog id="manual">
@@ -522,6 +626,29 @@
       </p>
       <small>◆ 表示一次可用小喷　 /　Ctrl 使用氮气瓶</small>
     </dialog>
+    <dialog id="records">
+      <form method="dialog"><button>关闭 ×</button></form>
+      <small>PERSONAL BEST</small>
+      <h2 id="recordTitle"></h2>
+      <p id="personal"></p>
+      <div id="log"></div>
+    </dialog>
+    <div hidden id="result">
+      <article>
+        <small id="eventName"></small>
+        <h2><span id="place"></span><strong id="total"></strong></h2>
+        <b id="badge"></b>
+        <div id="splits"></div>
+        <p id="benchmark"></p>
+        <div id="board"></div>
+        <div class="row">
+          <button class="hot" id="rematch"></button
+          ><button id="leaveResult" onclick="location.reload()">
+            返回车库
+          </button>
+        </div>
+      </article>
+    </div>
     <div id="garage">
       <header>
         <div class="logo"><b>///</b> SUN CIRCUIT</div>
@@ -536,6 +663,7 @@
             "
           >
             格斗模式 ↗</button
+          ><button id="recordsOpen">成绩册</button
           ><button id="help">漂移教学</button
           ><button id="visit">街区预览 ↗</button></small
         >
@@ -577,6 +705,7 @@
     </div>
     <div id="hud" hidden>
       <div id="stats"></div>
+      <div hidden id="split"></div>
       <canvas width="206" height="160" id="map"></canvas>
       <div id="center"></div>
       <div id="pulse"></div>

@@ -1,6 +1,6 @@
 import { WebSocket } from "ws";
 import assert from "node:assert/strict";
-const a = new WebSocket("ws://127.0.0.1:5173/race");
+const a = new WebSocket(`ws://127.0.0.1:${process.env.PORT || 5173}/race`);
 let seq = 0,
   phase = 0;
 const send = (m) => a.send(JSON.stringify(m));

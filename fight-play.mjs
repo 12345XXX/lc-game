@@ -15,7 +15,7 @@ try {
     console.error(e);
   });
   p.setDefaultTimeout(6000);
-  await p.goto("http://127.0.0.1:5173/?telemetry");
+  await p.goto(`http://127.0.0.1:${process.env.PORT || 5173}/?telemetry`);
   await p.waitForSelector("#list .on");
   await p.click("#fight");
   await p.waitForSelector("#avatar");

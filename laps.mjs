@@ -12,7 +12,7 @@ try {
   p.on("console", (msg) => {
     if (msg.type() === "log") console.log(msg.text());
   });
-  await p.goto("http://127.0.0.1:5173/?telemetry");
+  await p.goto(`http://127.0.0.1:${process.env.PORT || 5173}/?telemetry`);
   await p.evaluate(
     ({ corners, L, count }) => {
       const down = new Set();
@@ -69,7 +69,7 @@ try {
           last = s.tick;
           events = [];
           wall = 0;
-          if (laps.length === count) window.result = laps;
+          if (laps.length === count) window.completedLaps = laps;
         }
         prev = s;
         const corner = routes[index];
@@ -133,12 +133,28 @@ try {
     );
     await p.screenshot({ path: "/tmp/lc-chain.jpg" });
   }
-  await p.waitForFunction(() => window.result, null, { timeout: 420000 });
-  const laps = await p.evaluate(() => window.result);
+  await p.waitForFunction(() => window.completedLaps, null, { timeout: 420000 });
+  const laps = await p.evaluate(() => window.completedLaps);
   assert.equal(laps.length, count);
   for (const key of ["jet2", "jet3", "cut"])
     assert(laps.some((l) => l.events.includes(key)));
-  if (count === 3) await p.screenshot({ path: "/tmp/lc-finish.jpg" });
+  if (count === 3) {
+    await p.waitForSelector("#result");
+    await p.screenshot({ path: "/tmp/d4ad-finish.jpg" });
+    console.log(await p.innerText("#result"));
+    assert.equal(await p.locator("#splits .scoreRow").count(), 3);
+    const total = await p.innerText("#total");
+    await p.click("#rematch");
+    await p.waitForSelector("#hud");
+    assert.match(await p.innerText("#stats"), /1 \/ 3 圈/);
+    await p.click("#exit");
+    await p.click("#recordsOpen");
+    assert.equal(await p.locator("#log details").count(), 1);
+    assert((await p.innerText("#personal")).includes(total));
+    await p.click("#log summary");
+    assert.equal(await p.locator("#log .scoreRow span").count(), 3);
+    console.log("单人重赛、退出、刷新后历史通过");
+  }
 } finally {
   await browser.close();
 }
