@@ -1,0 +1,17 @@
+[Unit]
+Description=Sun Circuit multiplayer
+Requires=lc-game.socket
+After=lc-game.socket
+
+[Service]
+WorkingDirectory=/opt/lc-game/app
+Environment=NODE_ENV=production
+ExecStart=/opt/lc-game/bin/node /opt/lc-game/app/server.ts
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+MemoryMax=384M
+Restart=on-failure
+RestartSec=3

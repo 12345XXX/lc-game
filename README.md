@@ -1,6 +1,6 @@
 # 太阳宫街赛
 
-使用 Node.js 24。首次运行执行 `npm ci`，之后执行 `npm start`，在桌面浏览器打开 [本机车库](http://127.0.0.1:5173)。服务只监听本机，未部署到云端。开发服务器不应直接暴露到公网。
+使用 Node.js 24。首次运行执行 `npm ci`，之后执行 `npm start`，在桌面浏览器打开 [本机车库](http://127.0.0.1:5173)。开发模式只监听本机。开发服务器不应直接暴露到公网。
 
 选车后可以单人试跑。多人测试时用两个浏览器窗口分别选车，第一人创建房间，第二人填入四位房号加入，房主发车。每房至多 8 人，比赛中不能加入。离开会退出比赛，空房间自动销毁。
 
@@ -70,3 +70,21 @@
 - 运行服务后，执行 `node nitro-online.mjs` 检查服务端在首弯的集气、快速松油并重新加速、小喷和氮气消耗。
 - `npm run laps` 通过 Chrome 自动发送方向键、Shift 和 Ctrl 事件，按赛道进度在 12 处轮换过弯操作，跑完三圈并记录每圈时间、碰墙次数、各喷射事件和断位。只读采样仅在单人模式带 `?telemetry` 时启用，不改写车速或位置。加 `-- --one` 可改为一圈并抓取双喷和连喷截图。
 - `node tricks-online.mjs` 启动三个客户端加入同一房间，分别在首弯尝试双喷、三连喷和断位，验证三个客户端都收到一致的结果。
+
+## 云端部署
+
+在 Linux 上将指定的 GitHub 提交检出至 `/opt/lc-game/app`，Node 24 与 npm 安装在 `/opt/lc-game/bin`。在 app 目录执行以下命令，先确认 80 端口空闲。生产服务由 systemd 传入监听套接字，使用动态低权限用户，只提供构建结果与 `/race`。
+
+```sh
+export PATH=/opt/lc-game/bin:$PATH
+npm ci --ignore-scripts --no-audit --no-fund
+npm run check && npm test && npm run build
+sudo install -m 644 deploy/lc-game.{socket,service} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now lc-game.socket
+sudo systemctl restart lc-game.service
+curl -fsSI http://127.0.0.1/
+RACE_URL=ws://127.0.0.1/race node tricks-online.mjs
+```
+
+更新时先确认房间已空。切换到新的 Git 提交并重新构建后重启服务，进行中的比赛会中断。默认通过 HTTP 和 WS 访问，域名和 TLS 需另行配置。

@@ -8,7 +8,9 @@ const modes = ["双喷", "连喷", "断位"];
 try {
   let code = "";
   for (const car of [0, 1, 2]) {
-    const socket = new WebSocket("ws://127.0.0.1:5173/race");
+    const socket = new WebSocket(
+      process.env.RACE_URL ?? "ws://127.0.0.1:5173/race",
+    );
     clients.push(socket);
     await once(socket, "open");
     send(socket, { code, car });

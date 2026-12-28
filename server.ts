@@ -1,18 +1,81 @@
 import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
-import { createServer as vite } from "vite";
+import { readFileSync, readdirSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { randomInt } from "node:crypto";
 import { blank, create, step, finish } from "./race.ts";
-const app = await vite({ server: { middlewareMode: true, hmr: false } });
-const http = createServer(app.middlewares);
+function productionHandler() {
+  const files = new Map();
+  for (const path of [
+    "/index.html",
+    ...readdirSync("dist/assets")
+      .filter((name) => /^[\w.-]+\.(js|css)$/.test(name))
+      .map((name) => "/assets/" + name),
+  ]) {
+    const body = readFileSync("dist" + path);
+    const type = path.endsWith(".js")
+      ? "text/javascript"
+      : path.endsWith(".css")
+        ? "text/css"
+        : "text/html";
+    files.set(path, { body, gzip: gzipSync(body), type });
+  }
+  return (req, res) => {
+    const path = req.url.split("?")[0];
+    const file = files.get(path === "/" ? "/index.html" : path);
+    if (!file || !["GET", "HEAD"].includes(req.method))
+      return res.writeHead(404).end();
+    const gzip = /(?:^|,)\s*gzip\s*(?:,|$)/i.test(
+      req.headers["accept-encoding"] || "",
+    );
+    const data = gzip ? file.gzip : file.body;
+    res.writeHead(200, {
+      "Content-Type": file.type + "; charset=utf-8",
+      "Content-Length": data.length,
+      "Cache-Control": path.startsWith("/assets/")
+        ? "public, max-age=31536000, immutable"
+        : "no-cache",
+      "X-Content-Type-Options": "nosniff",
+      Vary: "Accept-Encoding",
+      ...(gzip ? { "Content-Encoding": "gzip" } : {}),
+    });
+    res.end(req.method === "HEAD" ? undefined : data);
+  };
+}
+const production = process.env.NODE_ENV === "production";
+const http = createServer(
+  production
+    ? productionHandler()
+    : (
+        await (
+          await import("vite")
+        ).createServer({ server: { middlewareMode: true, hmr: false } })
+      ).middlewares,
+);
 const ws = new WebSocketServer({
   server: http,
   path: "/race",
   maxPayload: 2048,
+  verifyClient: ({ req }) =>
+    !production ||
+    !req.headers.origin ||
+    req.headers.origin === "http://" + req.headers.host ||
+    req.headers.origin === "https://" + req.headers.host,
 });
 const rooms = new Map();
 let id = 0;
 ws.on("connection", (socket) => {
+  if (ws.clients.size > 128) return socket.close(1013);
+  let alive = true;
+  const heartbeat = setInterval(() => {
+    if (!alive) return socket.terminate();
+    alive = false;
+    socket.ping();
+  }, 30000);
+  socket.on("pong", () => {
+    alive = true;
+  });
+  socket.on("close", () => clearInterval(heartbeat));
   let room, p;
   socket.on("error", () => socket.terminate());
   socket.on("message", (raw) => {
@@ -119,4 +182,10 @@ setInterval(() => {
     }
   }
 }, 5);
-http.listen(5173, "127.0.0.1", () => console.log("http://127.0.0.1:5173"));
+if (
+  production &&
+  process.env.LISTEN_PID === String(process.pid) &&
+  process.env.LISTEN_FDS === "1"
+)
+  http.listen({ fd: 3 });
+else http.listen(Number(process.env.PORT || 5173), "127.0.0.1");
