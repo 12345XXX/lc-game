@@ -34,7 +34,9 @@ export function openFight(exit: () => void) {
   const stop = new AbortController(),
     opt = { signal: stop.signal };
   window.addEventListener("resize", resize, opt);
-  let confirmed = false;
+  let confirmed = false,
+    quiet = matchMedia("(prefers-reduced-motion: reduce)").matches,
+    beforeMenu = false;
   let g: Game,
     team = [0, 6, 7],
     slot = 0,
@@ -293,6 +295,7 @@ export function openFight(exit: () => void) {
   }
   function resetLab() {
     sound.reset();
+    lastRound = 0;
     g = match([view], [g.p[1].id], true);
     g.p[0].x = reverse ? 770 : 510;
     g.p[1].x = 1280 - g.p[0].x;
@@ -304,25 +307,56 @@ export function openFight(exit: () => void) {
   function menu() {
     if ($("modal")) {
       $("modal").remove();
-      paused = false;
+      paused = beforeMenu;
       return;
     }
     resetKeys();
+    beforeMenu = paused;
     paused = mode !== "online";
     const id = g.p[side].id;
     screen.insertAdjacentHTML(
       "beforeend",
-      `<div id="modal"><div class="sheet"><h1>${roster[id].name}　/　招式</h1>${list(id, false)}<p>${roster[id].tip} 大招消耗两格气。方向按面朝右标注，换边后左右互换。</p><p>站立、蹲下、空中各有四种拳腿。轻击命中接重击，再接必杀。按住后退站防，斜下后蹲防。双击方向冲刺。J+K 翻滚，近身 →+U+I 投或拆投。</p>${mode === "lab" ? "<p>R 重置　B 判定框　N 单帧　V 录制 / 停止录制自己的动作　C 假人循环回放 / 停止</p>" : ""}<div class="row"><button id="home">回车库</button><button id="resume" class="primary">${mode === "online" ? "联机未暂停 · 关闭" : "继续　Esc"}</button></div></div></div>`,
+      `<div id="modal"><div class="sheet"><h1>${roster[id].name}　/　招式</h1>${list(id, false)}<p>${roster[id].tip} 大招消耗两格气。方向按面朝右标注，换边后左右互换。</p><p>站立、蹲下、空中各有四种拳腿。轻击命中接重击，再接必杀。按住后退站防，斜下后蹲防。双击方向冲刺。J+K 翻滚，近身 →+U+I 投或拆投。</p>${mode === "lab" ? "<p>R 重置　B 判定框　N 单帧　V 录制 / 停止录制自己的动作　C 假人循环回放 / 停止</p>" : ""}<div class="row"><button id="home">回车库</button><button id="motion"></button><button id="mute"></button><button id="resume" class="primary">${mode === "online" ? "联机未暂停 · 关闭" : "继续　Esc"}</button></div></div></div>`,
     );
     $("home").onclick = leave;
     $("resume").onclick = menu;
+    const settings = () => {
+      $("mute").textContent = sound.muted ? "音效关" : "音效开";
+      $("motion").textContent = quiet ? "固定镜头" : "动态镜头";
+      if ($("audio")) $("audio").textContent = sound.muted ? "已静音" : "音效";
+    };
+    $("motion").onclick = () => {
+      quiet = !quiet;
+      settings();
+    };
+    $("mute").onclick = () => {
+      sound.muted = !sound.muted;
+      sound.unlock();
+      settings();
+    };
+    settings();
+  }
+  function scorecard() {
+    return (
+      '<div class="scores"><div><b>回合</b><b>我方 · 剩余血量</b><b>对手 · 剩余血量</b><b>我的最高连击</b></div>' +
+      g.results
+        .map((round, n) => {
+          const l = round[side],
+            r = round[1 - side];
+          const name = (p: typeof l, win: boolean) =>
+            `<span class="${win ? "gold" : ""}">${roster[p.id].name} · ${p.hp}</span>`;
+          return `<div><i>0${n + 1}</i>${name(l, l.hp > r.hp)}${name(r, r.hp > l.hp)}<span>${l.best} HIT</span></div>`;
+        })
+        .join("") +
+      "</div>"
+    );
   }
   function result() {
     over = true;
     $("modal")?.remove();
     screen.insertAdjacentHTML(
       "beforeend",
-      `<div id="modal"><div class="sheet"><small>FINAL RESULT　/　${g.round} 回合</small><h1 style="margin:18px 0 32px">${g.winner === 2 ? "平局" : g.winner === side ? "胜利！" : "惜败"}　${g.winner === 2 ? "" : roster[g.p[g.winner].id].name}</h1><div class="row"><button id="home">返回车库</button><button id="selectAgain">重新选人</button>${mode === "cpu" ? '<button class="primary" id="retry">再战一局</button>' : ""}</div></div></div>`,
+      `<div id="modal"><div class="sheet"><small>FINAL RESULT　/　${g.round} 回合</small><h1 style="margin:18px 0 32px">${g.winner === 2 ? "平局" : g.winner === side ? "胜利！" : "惜败"}　${g.winner === 2 ? "" : roster[g.p[g.winner].id].name}</h1>${scorecard()}<div class="row"><button id="home">返回车库</button><button id="selectAgain">重新选人</button>${mode === "cpu" ? '<button class="primary" id="retry">再战一局</button>' : ""}</div></div></div>`,
     );
     $("home").onclick = leave;
     $("selectAgain").onclick = choose;
@@ -436,7 +470,7 @@ export function openFight(exit: () => void) {
             .slice(1)
             .map((n) => roster[n].name)
             .join("　/　") || (g.training ? "自由练习" : "最后一人")
-        }</span></div><div class="bar"><i style="width:${Math.max(delayed[i], p.hp) / 10}%"></i><div style="width:${p.hp / 10}%;--c:${r.color}"></div></div><div class="row"><div class="meter ${p.energy >= 200 ? "charged" : ""}" style="--e:${p.energy / 3}%"></div><b style="font-size:15px">${p.hp} HP</b></div><div class="call">${p.combo > 1 ? p.combo + " HIT　" : ""}${p.callTime ? p.call : ""}</div>`,
+        }</span></div><div class="bar"><i style="width:${Math.max(delayed[i], p.hp) / 10}%"></i><div style="width:${p.hp / 10}%;--c:${r.color}"></div></div><div class="row"><div class="meter ${p.energy >= 200 ? "charged" : ""}" style="--e:${p.energy / 3}%"></div><b style="font-size:15px">${p.hp} HP</b></div><div class="call">${p.combo > 1 ? p.combo + " HIT · " + p.comboDamage + "　" : ""}${p.callTime ? p.call : ""}</div>`,
       );
     });
     html(
@@ -507,7 +541,7 @@ export function openFight(exit: () => void) {
           acc--;
         }
       }
-      scene(ctx, g, boxes);
+      scene(ctx, g, boxes, quiet);
       hud();
       if (location.search.includes("telemetry"))
         window.dispatchEvent(

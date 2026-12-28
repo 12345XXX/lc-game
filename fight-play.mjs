@@ -141,6 +141,11 @@ try {
         s.dropped,
       );
       assert(s.turns.length >= 3);
+      assert.equal(
+        await p.locator(".scores > div").count(),
+        s.turns.length + 1,
+      );
+      await shot("result-" + n);
       await p.click("#selectAgain");
     }
   }

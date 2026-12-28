@@ -400,3 +400,20 @@ button.skill:hover {
   outline: 1px solid #ffdf64;
   box-shadow: 0 0 10px #ffb82f84;
 }
+.scores {
+  margin: 10px auto 28px;
+}
+.scores > div {
+  display: grid;
+  grid-template-columns: 64px 1fr 1fr 120px;
+  padding: 10px;
+  border-bottom: 1px solid #ffffff29;
+  font-weight: 700;
+}
+.scores b {
+  font-size: 14px;
+  color: #aebad2;
+}
+.scores i {
+  color: #7d94b6;
+}

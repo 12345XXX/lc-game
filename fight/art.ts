@@ -1446,13 +1446,13 @@ function impactBurst(
 }
 
 let bg: HTMLCanvasElement;
-export function scene(ctx: C, g: Game, boxes = false) {
+export function scene(ctx: C, g: Game, boxes = false, quiet = false) {
   bg ??= backdrop();
   c = ctx;
   c.save();
   c.lineCap = "round";
   c.lineJoin = "round";
-  if (g.freeze > 2) {
+  if (!quiet && g.freeze > 2) {
     const r = g.freeze - 2;
     c.translate(640 + sin(g.tick * 7) * r, 360 + sin(g.tick * 12) * r * 0.45);
     c.scale(1 + r * 0.003, 1 + r * 0.003);
@@ -1460,9 +1460,10 @@ export function scene(ctx: C, g: Game, boxes = false) {
   }
   // Scale about the fighters, clamped so the camera never uncovers the canvas.
   const [left, right] = g.p;
-  const z =
-    1 +
-    Math.max(0, Math.min(0.22, (750 - Math.abs(left.x - right.x)) * 0.00047));
+  const z = quiet
+    ? 1
+    : 1 +
+      Math.max(0, Math.min(0.22, (750 - Math.abs(left.x - right.x)) * 0.00047));
   const center = Math.max(
     640 / z,
     Math.min(1280 - 640 / z, (left.x + right.x) / 2),
@@ -1474,7 +1475,8 @@ export function scene(ctx: C, g: Game, boxes = false) {
   g.p.forEach((p, i) => {
     if (p.move === 16 && !g.ko) special(p, g.p[1 - i]);
   });
-  for (const p of g.p) {
+  const order = left.move >= 0 && right.move < 0 ? [right, left] : g.p;
+  for (const p of order) {
     const a = roster[p.id].color;
     oval(p.x, 549, 83 - p.y * 0.13, 13, ink + "99");
     if (p.dash || p.move === 18 || (p.move === 16 && p.id === 4)) {
