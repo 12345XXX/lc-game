@@ -172,6 +172,33 @@ export function scenery(course: Track) {
   sign(cut.d - 63, 10.6, 3.25, 6, 1.7, "内线  ↗", 0x14785a);
   // The first straight frames each landmark on approach.
   if (id === 1) {
+    part(114, 0, 60, 16, 1.1, 13, 0xffdeb5, 0, tower);
+    part(114, 0.74, 60, 11, 0.55, 9, 0x77ae61, 0, tower);
+    for (let i = 0; i < 14; i++) {
+      const a = (i * Math.PI) / 7;
+      part(
+        114 + 15 * Math.cos(a),
+        0.65,
+        60 + 12 * Math.sin(a),
+        2.5,
+        1.9,
+        2.6,
+        0x9d8777,
+        a,
+        rock,
+      );
+      part(
+        114 + 3.06 * Math.cos(a),
+        21,
+        60 + 3.06 * Math.sin(a),
+        0.23,
+        4,
+        0.23,
+        0x314463,
+      );
+    }
+    for (let j = 0; j < 8; j++)
+      part(114, 3 + j * 1.8, 56, 0.74, 1, 0.5, 0x273a4d);
     part(114, 9, 60, 4, 18, 4, 0xfff5d4, 0, tower);
     for (const y of [5, 13]) part(114, y, 60, 4.1, 3, 4.1, 0xe6492c, 0, tower);
     part(114, 19, 60, 5, 0.9, 5, 0x314463, 0, tower);
@@ -199,10 +226,61 @@ export function scenery(course: Track) {
       part(100, 16, side * 23, 11, 26, 10, 0xb45239, 0, rock);
       part(100, 34, side * 16, 14, 9, 16, 0xd17a40, 0, rock);
     }
+    for (let j = 0; j < 24; j++) {
+      const x = -310 + ((50 * j) % 590),
+        z = j % 2 ? 400 : -80;
+      const h = 38 + 18 * Math.sin(j * 5);
+      part(x, h * 0.27, z, 22, h * 0.7, 27, 0xbb5430, 0, cone);
+      part(x, h * 0.66, z, 9, h * 0.23, 10, 0xda794a, 0, tower);
+      part(x, h * 0.78, z, 10, 2.6, 11, 0x844339, 0, tower);
+    }
     part(100, 40, 0, 12, 8, 29, 0xc16134, 0, rock);
   }
   if (id === 3) {
     for (const x of [-220, 80, 285]) {
+      part(x, 0.25, -66, 72, 1, 67, 0x27334a);
+      for (let col = -3; col <= 3; col++)
+        for (let row = 0; row < 3; row++) {
+          const height = 1 + ((col * col + row) % 3);
+          if (!col) continue;
+          for (let h = 0; h < height; h++) {
+            const px = x + col * 9,
+              pz = -90 + row * 16;
+            part(
+              px,
+              3.15 + h * 5,
+              pz,
+              8,
+              4.8,
+              14,
+              (col + row + h) % 2 ? 0x37587d : 0x874462,
+            );
+            for (const side of [-1, 1])
+              part(
+                px + side * 3.7,
+                5.5 + h * 5,
+                pz,
+                0.13,
+                0.19,
+                14,
+                side > 0 ? accent : secondary,
+              );
+          }
+        }
+      for (let h = 0; h < 10; h++) {
+        part(
+          x - 2.4,
+          2.5 + 5 * h,
+          -66,
+          0.36,
+          6,
+          0.36,
+          accent,
+          Math.PI / 2,
+          cube,
+          h % 2 ? 0.59 : -0.59,
+        );
+      }
       part(x, 26, -66, 4, 52, 4, secondary);
       part(x, 50, -66, 8, 5, 78, accent);
       part(x, 37, -35, 0.32, 24, 0.32, 0xffedb9);
@@ -218,6 +296,16 @@ export function scenery(course: Track) {
   if (id === 4) {
     const x = 138,
       z = 112;
+    part(x, 0.015, z, 67, 0.12, 67, 0xd6c8af, 0, tower);
+    part(x, -0.01, z + 125, 21, 0.22, 124, 0xe3d9c9);
+    for (let i = 0; i < 42; i++) {
+      const a = (i * Math.PI) / 21;
+      if (Math.abs(Math.cos(a)) < 0.16) continue;
+      const u = x + 70 * Math.cos(a),
+        v = z + 70 * Math.sin(a);
+      part(u, 3.5, v, 0.95, 7, 0.95, 0x754634);
+      part(u, 8, v, 4, 11, 4, 0x236358, 0, cone);
+    }
     for (let j = 0; j < 3; j++) {
       part(
         x,
@@ -259,15 +347,48 @@ export function scenery(course: Track) {
           0xe0a955,
         );
       }
+      for (let i = 0; i < 36; i++) {
+        const a = (i * Math.PI) / 18;
+        part(
+          x + (r - 4) * Math.cos(a),
+          y + 5,
+          z + (r - 4) * Math.sin(a),
+          1.7,
+          6,
+          0.7,
+          0x693334,
+          a - Math.PI / 2,
+        );
+        part(
+          x + (r + 3) * Math.cos(a),
+          y + 10,
+          z + (r + 3) * Math.sin(a),
+          1.25,
+          0.7,
+          1.1,
+          0xffce79,
+          a,
+        );
+      }
       part(x, y + 10, z, r + 3, 1.6, r + 3, 0x149998, 0, tower);
       part(x, y + 11, z, r + 6, 0.8, r + 6, 0xffc15b, 0, tower);
       part(x, y + 15, z, r + 6, 8, r + 6, 0x164385, 0, cone);
     }
-    part(x, 53, z, 2.7, 5, 2.7, 0xffbd29, 0, cone);
+    part(x, 52.5, z, 4, 1.3, 4, 0xffc740, 0, tower);
+    part(x, 54.1, z, 2.4, 2.8, 2.4, 0xffbd29, 0, rock);
+    part(x, 56.8, z, 1.4, 4, 1.4, 0xffc740, 0, cone);
   }
   if (id === 5) {
     const x = 136,
       z = 100;
+    part(x, 0, z, 87, 0.25, 70, 0xbcb5ad, 0, tower);
+    part(-60, 0, 112, 98, 0.28, 92, 0xcfc9ba);
+    part(6, 0, 111, 51, 0.21, 28, 0xe4ddd4);
+    for (let j = 0; j < 12; j++) {
+      const px = 68 + 11 * j;
+      part(px, 3.1, 45, 0.33, 6.2, 0.33, 0x323f52);
+      part(px, 5.2, 45, 3.5, 1.65, 0.3, j % 2 ? 0x22b7da : 0xeb5842);
+    }
     part(x, 13, z, 68, 26, 50, 0x9b4946, 0, tower);
     for (let i = 0; i < 60; i++) {
       const a = (i * Math.PI) / 30;
@@ -297,6 +418,20 @@ export function scenery(course: Track) {
         a + Math.PI / 2,
       );
     }
+    for (const side of [-1, 1])
+      for (let i = 0; i < 10; i++)
+        for (let j = 0; j < 4; j++)
+          part(
+            -60 + 37 * side,
+            3 + j * 6.5,
+            82 + 6.6 * i,
+            1,
+            3.7,
+            3.9,
+            (i + j) % 3 ? 0x4acdeb : 0x5da7ef,
+            0,
+            rock,
+          );
     part(-60, 13, 112, 74, 26, 67, 0x2283c7);
     for (let i = 0; i < 12; i++)
       for (let j = 0; j < 4; j++)
@@ -317,6 +452,19 @@ export function scenery(course: Track) {
       [113, -47],
       [-121, -56],
     ]) {
+      part(x, 0, z, 70, 0.36, 49, 0x807675);
+      part(x, 4, z + 14.7, 7.9, 8, 0.55, 0x281d29);
+      part(x, 7.6, z + 14.7, 4, 4, 0.52, 0x281d29, 0, rock);
+      for (let j = 0; j < 4; j++)
+        part(x, 1 + j * 3, z, 40.8, 0.3, 29.8, 0xa49783);
+      for (let j = -5; j <= 5; j++) {
+        part(x + j * 3.5, 12.8, z + 14, 0.46, 2, 0.46, 0xccc1ac);
+        if (Math.abs(j) < 5)
+          part(x + j * 3.5, 17, z + 11.8, 0.56, 10, 0.54, 0x8d3328);
+        if (j % 2 === 0)
+          part(x + j * 3.5, 10, z + 15, 0.8, 1.3, 0.8, 0xff5728, 0, rock);
+      }
+      part(x, 13.6, z + 14, 36, 0.35, 0.4, 0xe1c6a9);
       part(x, 6, z, 40, 12, 29, 0x75676a);
       for (let j = 0; j < 2; j++) {
         const y = 12 + j * 14;

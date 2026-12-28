@@ -40,7 +40,7 @@ export function lookouts(t: Track): View[] {
     q = t.point(t.cut.d, 5);
   return [
     ...highlights[t.id],
-    ["内线入口", [p.x, 13, p.z], [q.x, 0, q.z]],
+    ["内线入口", [p.x, t.id === 3 ? 5.5 : 13, p.z], [q.x, 0, q.z]],
     ["发车区", [-25, 5, 0], [3, 3, 0]],
   ];
 }
