@@ -157,6 +157,7 @@ export function verge(box: Place, rand: () => number) {
         for (let k = 0; k < 4; k++) {
           const u = x + 1.6 + k * 0.86,
             v = side * (20.2 + rand() * 0.45);
+          if (side === 1 && Math.abs(u) < 4.6) continue;
           const col = [0xfecc20, 0x126e98, 0x2a3540, 0x627373][k];
           const a = 1 + rand() * 0.36;
           for (const f of [-1, 1])

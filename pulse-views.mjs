@@ -24,9 +24,14 @@ try {
     await p.screenshot({ path: dir + "/" + name + ".jpg", quality: 94 });
   };
   await shot("intro");
+
   await p.locator("#pulseArena .start").evaluate((b) => b.click());
+  await shot("hall");
+  await p.keyboard.press("f");
+  await p.clock.runFor(48);
+
   for (const [name, x, y] of [
-    ["street", 0, 0],
+    ["street", -1366, 0],
     ["residential", 1366, -100],
     ["bridge", -683, 56],
     ["facade", -683, -176],

@@ -1,3 +1,4 @@
+import { hall } from "./hall.ts";
 import { daylight } from "./daylight.ts";
 import { residential } from "./frontage.ts";
 import { verge } from "./verge.ts";
@@ -41,6 +42,13 @@ export function arena(renderer: T.WebGLRenderer) {
   function world(x, y, z, w, h, d, color, a = 0, geo?) {
     const u = (x - origin.x) * c + (z - origin.z) * s,
       v = (z - origin.z) * c - (x - origin.x) * s;
+    if (
+      v > 30 &&
+      v < 35.5 &&
+      Math.abs(u) < 5.5 &&
+      (y < 6 || (w > 70 && y === 32.5))
+    )
+      return;
     if (
       Math.abs(u) < 330 &&
       Math.abs(v) < 130 &&
@@ -101,6 +109,7 @@ export function arena(renderer: T.WebGLRenderer) {
       box(x, height + 1, z, 14, 2, 11, 0x8d949c);
     }
   }
+  hall(box);
   residential(box, rand);
   verge(box, rand);
   pavement(box, rand);
@@ -194,7 +203,7 @@ export function arena(renderer: T.WebGLRenderer) {
     }
     for (let i = -90; i < 160; i += 9) {
       const z = side * 21;
-      if (i % 27 === 0) {
+      if (i % 27 === 0 && !(side === 1 && i === 0)) {
         box(i + 2, 4, z, 0.14, 8, 0.14, 0x61717b);
         for (const k of [-1, 1]) {
           box(i + 2 + k * 0.77, 8, z, 1.65, 0.12, 0.18, 0x596777);
@@ -294,7 +303,7 @@ export function arena(renderer: T.WebGLRenderer) {
     box(0, 0.045, k * 17, 58, 0.09, 0.17, glow);
     box(k * 29, 0.045, 0, 0.17, 0.09, 34, glow);
     for (let i = -28; i <= 28; i += 4)
-      box(i, 0.35, k * 17, 0.14, 0.7, 0.14, glow);
+      if (k < 0 || i !== 0) box(i, 0.35, k * 17, 0.14, 0.7, 0.14, glow);
     for (let i = -16; i <= 16; i += 4)
       box(k * 29, 0.35, i, 0.14, 0.7, 0.14, glow);
   }
@@ -407,6 +416,32 @@ export function arena(renderer: T.WebGLRenderer) {
     const shadow = part(scene, 0, 0.025, 0, 0.87, 0.005, 0.67, shade, sphere);
     return { body, head, shadow };
   });
+  const allies = Array.from({ length: 4 }, (_, slot) => {
+    const body = new T.Group();
+    scene.add(body);
+    part(body, 0, 1.53, 0, 0.67, 0.46, 0.54, white);
+    part(body, 0, 1.53, -0.25, 0.61, 0.22, 0.08, glow);
+    part(body, 0, 0.94, 0, 0.62, 0.68, 0.47, dark);
+    part(body, 0, 0.94, 0.24, 0.48, 0.44, 0.08, glow);
+    for (const k of [-1, 1]) {
+      part(body, k * 0.38, 1.16, -0.19, 0.19, 0.28, 0.66, white);
+      part(body, k * 0.18, 0.39, 0, 0.23, 0.52, 0.28, white);
+    }
+    const tag = part(
+      body,
+      0,
+      2.14,
+      0,
+      1.35,
+      0.31,
+      1,
+      new T.MeshBasicMaterial({
+        map: label("队友  0" + (slot + 1), "#104255", "#77ffec"),
+      }),
+      new T.PlaneGeometry(),
+    );
+    return { body, tag };
+  });
   const gun = new T.Group();
   cam.add(gun);
   gun.scale.setScalar(0.46);
@@ -427,12 +462,12 @@ export function arena(renderer: T.WebGLRenderer) {
   let index = 0,
     kick = 0;
   return {
-    beam(type: string, a: T.Vector3, b: T.Vector3) {
+    beam(type: string, a: T.Vector3, b: T.Vector3, remote = false) {
       const enemy = type === "damage";
-      if (!enemy) {
+      if (!enemy && !remote) {
         kick = 0.08;
         a = gun.localToWorld(new T.Vector3(0, 0, -0.35));
-      } else b = b.clone().lerp(a, 0.1);
+      } else if (enemy) b = b.clone().lerp(a, 0.1);
       const beam = beams[index++ % beams.length];
       beam.ttl = 0.095;
       const m = beam.mesh;
@@ -441,15 +476,37 @@ export function arena(renderer: T.WebGLRenderer) {
       m.scale.set(0.03, 0.03, a.distanceTo(b));
       m.lookAt(b);
     },
-    draw(m: Match, dt: number, menu: boolean) {
+    draw(m: Match, dt: number, menu: boolean, team: Match[] = []) {
       cam.aspect = innerWidth / innerHeight;
       cam.updateProjectionMatrix();
-      cam.position.set(m.player.x, 1.55, m.player.z);
+      const eye = new T.Vector3(m.player.x, 1.55, m.player.z);
+      cam.position.lerp(
+        eye,
+        team.length && cam.position.distanceTo(eye) < 2
+          ? 1 - Math.exp(-dt * 36)
+          : 1,
+      );
       cam.rotation.set(m.pitch, m.yaw, 0, "YXZ");
       if (menu) {
         cam.position.set(-39, 3, -17);
         cam.lookAt(2, 20, 32);
       }
+      allies.forEach(({ body, tag }, slot) => {
+        const mate = team.find((t) => t.slot === slot && slot !== m.slot);
+        body.visible =
+          !!mate &&
+          !menu &&
+          Math.hypot(mate.player.x - m.player.x, mate.player.z - m.player.z) >
+            0.65;
+        if (!mate) return;
+        const dest = new T.Vector3(mate.player.x, 0, mate.player.z);
+        body.position.lerp(
+          dest,
+          body.position.distanceTo(dest) > 4 ? 1 : 1 - Math.exp(-dt * 24),
+        );
+        body.rotation.y = mate.yaw;
+        tag.lookAt(cam.position);
+      });
       gun.visible = !menu;
       kick = Math.max(0, kick - dt);
       gun.position.set(
@@ -462,8 +519,18 @@ export function arena(renderer: T.WebGLRenderer) {
       drones.forEach(({ body, head, shadow }, i) => {
         const b = m.bots[i];
         body.visible = shadow.visible = !b.wait;
-        body.position.set(b.x, 1.55 + 0.09 * Math.sin(4 * m.time + i), b.z);
-        shadow.position.set(b.x, 0.025, b.z);
+        const dest = new T.Vector3(
+          b.x,
+          1.55 + 0.09 * Math.sin(4 * m.time + i),
+          b.z,
+        );
+        body.position.lerp(
+          dest,
+          team.length && body.position.distanceTo(dest) < 2
+            ? 1 - Math.exp(-dt * 32)
+            : 1,
+        );
+        shadow.position.set(body.position.x, 0.025, body.position.z);
         body.lookAt(m.player.x, 1.55, m.player.z);
         head.material.emissive.setHex(b.flash ? 0xffefcc : 0);
       });

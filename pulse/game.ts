@@ -20,7 +20,13 @@ export const covers = [
 const walls = covers.map((b) => b.clone().expandByScalar(0.62));
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const at = (p: Point) => new Vector3(p.x, 1.55, p.z);
+export function staging(p: Point) {
+  return p.z > 16.35;
+}
 export function free(p: Point) {
+  if (staging(p))
+    return p.z <= 45.4 && Math.abs(p.x) <= (p.z >= 35.4 ? 7.3 : 3.3);
+
   return (
     Math.abs(p.x) <= 28.35 &&
     Math.abs(p.z) <= 16.35 &&
@@ -74,6 +80,8 @@ export function waypoint(a: Point, b: Point) {
   return next;
 }
 export function move(p: Point, x: number, z: number) {
+  // The exit is one way. Street movement and bot paths stay inside the arena.
+  if (!staging(p) && p.z + z > 16.35) z = 0;
   if (free({ x: p.x + x, z: p.z })) p.x += x;
   if (free({ x: p.x, z: p.z + z })) p.z += z;
 }
@@ -89,8 +97,9 @@ const pads = [
 ].map(([x, z]) => ({ x, z }));
 export const duration = 45;
 export class Match {
-  player = { ...pads[0] };
-  yaw = Math.PI;
+  player: Point;
+  slot: number;
+  yaw = 0;
   pitch = 0;
   time = duration;
   hp = 100;
@@ -115,14 +124,25 @@ export class Match {
   }));
   level: number;
   effect: (type: string, from: Vector3, to: Vector3) => void = () => {};
-  constructor(level = 1) {
+  constructor(level = 1, slot = 0) {
+    this.slot = slot;
+    this.player = this.spawn();
     this.level = level;
+  }
+  spawn() {
+    return { x: [-0.95, 0.95, -2.85, 2.85][this.slot], z: 42 };
+  }
+  deploy() {
+    if (!staging(this.player)) return;
+    this.player = { x: this.spawn().x, z: 15.9 };
+    this.yaw = this.pitch = 0;
+    this.shield = 2;
   }
   load() {
     if (this.ammo < 16 && !this.reload) this.reload = 1.15;
   }
   shoot() {
-    if (this.cool || this.reload || !this.ammo) return;
+    if (staging(this.player) || this.cool || this.reload || !this.ammo) return;
     this.cool = 0.14;
     this.ammo--;
     this.shots++;
@@ -165,10 +185,17 @@ export class Match {
   }
   tick(keys: Set<string>, fire: boolean) {
     if (!this.time) return;
+    this.tickPlayer(keys, fire);
+    this.tickBots([this]);
+  }
+  tickPlayer(keys: Set<string>, fire: boolean) {
+    if (keys.has("KeyF")) this.deploy();
+    if (!this.time) return;
     const dt = 1 / 60,
       dec = (v: number) => Math.max(0, v - dt);
     this.time = dec(this.time);
-    this.shield = dec(this.shield);
+    const indoors = staging(this.player);
+    if (!indoors) this.shield = dec(this.shield);
     this.cool = dec(this.cool);
     if (this.reload && !(this.reload = dec(this.reload))) this.ammo = 16;
     const axis = (a: string, b: string) => +keys.has(a) - +keys.has(b);
@@ -179,7 +206,7 @@ export class Match {
     );
     const f = axis("KeyW", "KeyS"),
       r = axis("KeyD", "KeyA"),
-      speed = (dt * 7) / Math.max(1, Math.hypot(f, r)),
+      speed = (dt * (indoors ? 11 : 7)) / Math.max(1, Math.hypot(f, r)),
       s = Math.sin(this.yaw),
       c = Math.cos(this.yaw);
     const before = { ...this.player };
@@ -194,6 +221,11 @@ export class Match {
     )
       this.player = before;
     if (fire) this.shoot();
+  }
+  tickBots(team: Match[]) {
+    const dt = 1 / 60,
+      dec = (v: number) => Math.max(0, v - dt);
+
     for (const [i, b] of this.bots.entries()) {
       b.flash = dec(b.flash);
       if (b.wait) {
@@ -201,7 +233,7 @@ export class Match {
           const others = this.bots.filter((o) => o !== b && !o.wait);
           const rank = (p: Point) =>
             Math.min(
-              distance(p, this.player),
+              ...team.map((m) => distance(p, m.player)),
               ...others.map((o) => distance(p, o)),
             );
           Object.assign(b, [...pads].sort((a, b) => rank(b) - rank(a))[0], {
@@ -212,28 +244,34 @@ export class Match {
         }
         continue;
       }
-      const d = distance(b, this.player);
-      b.seen = d < 32 && visible(b, this.player);
+      const target = team
+        .filter(
+          (m) =>
+            !staging(m.player) &&
+            distance(b, m.player) < 32 &&
+            visible(b, m.player),
+        )
+        .sort(
+          (a, c) =>
+            Number(!!a.shield) - Number(!!c.shield) ||
+            distance(b, a.player) - distance(b, c.player),
+        )[0];
+      const d = target ? distance(b, target.player) : Infinity;
+      b.seen = !!target;
       b.fire = dec(b.fire);
-      if (b.seen && !b.fire && !this.shield) {
+      if (b.seen && !b.fire && !target.shield) {
         b.fire = [2.1, 1.55, 1.08][this.level];
-        this.hp -= [6, 10, 14][this.level];
-        this.effect("damage", at(b), at(this.player));
-        if (this.hp <= 0) {
-          this.lost++;
-          this.hp = 100;
-          const safety = (p: Point) =>
-            Math.min(
-              ...this.bots.filter((o) => !o.wait).map((o) => distance(p, o)),
-            );
-          this.player = {
-            ...[...pads].sort((a, b) => safety(b) - safety(a))[0],
-          };
-          this.yaw = Math.atan2(this.player.x, this.player.z);
-          this.pitch = 0;
-          this.shield = 2.6;
-          this.reload = 0;
-          this.ammo = 16;
+        target.hp -= [6, 10, 14][this.level];
+        target.effect("damage", at(b), at(target.player));
+        if (target.hp <= 0) {
+          target.lost++;
+          target.hp = 100;
+          target.player = target.spawn();
+          target.yaw = 0;
+          target.pitch = 0;
+          target.shield = 2.6;
+          target.reload = 0;
+          target.ammo = 16;
           b.seen = false;
           b.think = 0;
           continue;
@@ -251,8 +289,8 @@ export class Match {
         const lateral =
           Math.sin(this.time * 1.6 + i) * (0.6 + 0.48 * this.level) * dt;
         const retreat = d < 3 ? dt * 2 : 0;
-        const x = (b.x - this.player.x) / Math.max(0.1, d),
-          z = (b.z - this.player.z) / Math.max(0.1, d);
+        const x = (b.x - target.player.x) / Math.max(0.1, d),
+          z = (b.z - target.player.z) / Math.max(0.1, d);
         move(b, x * retreat - z * lateral, z * retreat + x * lateral);
         b.think = 0;
         continue;
@@ -260,7 +298,7 @@ export class Match {
       if (!(b.think = dec(b.think))) {
         if (distance(b, pads[b.goal]) < 0.35)
           b.goal = (b.goal + 3) % pads.length;
-        const { x, z } = waypoint(b, b.seen ? this.player : pads[b.goal]);
+        const { x, z } = waypoint(b, b.seen ? target.player : pads[b.goal]);
         b.target = { x, z };
         b.think = 0.18;
       }

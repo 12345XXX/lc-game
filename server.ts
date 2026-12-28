@@ -1,3 +1,5 @@
+import { lanAddress } from "./pulse/lan.ts";
+import { joinPulse, pulseTick, pulseRooms } from "./pulse/rooms.ts";
 import { fights, fightTick, joinFight } from "./fight/rooms.ts";
 import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
@@ -77,7 +79,7 @@ ws.on("connection", (socket) => {
     alive = true;
   });
   socket.on("close", () => clearInterval(heartbeat));
-  let room, p, fightInput;
+  let room, p, modeInput;
   socket.on("error", () => socket.terminate());
   socket.on("message", (raw) => {
     let m;
@@ -87,9 +89,17 @@ ws.on("connection", (socket) => {
       return;
     }
     if (!m || typeof m !== "object") return;
-    if (fightInput) return fightInput(m);
+    if (modeInput) return modeInput(m);
+    if (!p && m.mode === "pulse") {
+      modeInput = joinPulse(socket, m, (c) => rooms.has(c) || fights.has(c));
+      return;
+    }
     if (!p && m.mode === "fight") {
-      fightInput = joinFight(socket, m, (c) => rooms.has(c));
+      modeInput = joinFight(
+        socket,
+        m,
+        (c) => rooms.has(c) || pulseRooms.has(c),
+      );
       return;
     }
     if (!p) {
@@ -102,7 +112,7 @@ ws.on("connection", (socket) => {
       } else {
         do {
           code = String(randomInt(1000, 10000));
-        } while (rooms.has(code) || fights.has(code));
+        } while (rooms.has(code) || fights.has(code) || pulseRooms.has(code));
         room = { code, players: new Map(), tick: 0, started: false };
         rooms.set(code, room);
       }
@@ -159,6 +169,7 @@ setInterval(() => {
   while (next <= now) {
     next += 1000 / 60;
     fightTick();
+    pulseTick();
     for (const r of rooms.values()) {
       r.tick++;
       if (r.started && r.tick > 0)
@@ -195,4 +206,11 @@ if (
   process.env.LISTEN_FDS === "1"
 )
   http.listen({ fd: 3 });
-else http.listen(Number(process.env.PORT || 5173), "127.0.0.1");
+else if (process.argv[2] === "--lan") {
+  if (!production) throw new Error("局域网模式需要先构建，请使用 npm run lan");
+  const address = lanAddress(process.argv[3]);
+  const port = Number(process.env.PORT || 5193);
+  http.listen(port, address, () =>
+    console.log("队友请打开 http://" + address + ":" + port + "/"),
+  );
+} else http.listen(Number(process.env.PORT || 5173), "127.0.0.1");

@@ -75,6 +75,7 @@ export function daylight(scene: T.Scene) {
         float aa=max(fwidth(v),.002);return 1.-smoothstep(w-aa*.5,w+aa*.5,abs(fract(v+.5)-.5));
       }
       void main(){
+        if(abs(grid.x-24.)<2.65 && grid.y<1.73)discard;
         vec2 panel=floor(grid);
         float r=fract(sin(dot(panel,vec2(41.1,77.5)))*4332.63);
         vec2 uv=reflected.xy/reflected.w+(r-.5)*.002;

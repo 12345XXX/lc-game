@@ -12,7 +12,8 @@
     "smoke": "node smoke.mjs",
     "endurance": "node endurance.mjs",
     "laps": "node laps.mjs",
-    "fight": "node fight-play.mjs"
+    "fight": "node fight-play.mjs",
+    "lan": "npm run build && NODE_ENV=production node server.ts --lan"
   },
   "keywords": [],
   "author": "",

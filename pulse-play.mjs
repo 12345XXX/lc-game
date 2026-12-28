@@ -53,6 +53,7 @@ try {
       "pulseArena",
     );
     await shot("view" + i);
+    await page.keyboard.press("f");
     await page.mouse.down();
     await page.waitForTimeout(750);
     await page.mouse.up();
@@ -70,6 +71,10 @@ try {
     for (let k = 0; k < 75; k++) {
       const s = await page.evaluate(() => samples.at(-1));
       if (!s.time) break;
+      if (s.player.z > 16.35) {
+        await page.keyboard.press("f");
+        continue;
+      }
       const b = s.bots
         .filter((b) => b[2] && !b[3])
         .sort(

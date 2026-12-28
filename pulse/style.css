@@ -131,3 +131,42 @@
   color: #ff5726;
   font-size: 20px;
 }
+#pulseArena .network {
+  margin-bottom: 12px;
+}
+#pulseArena .pin {
+  width: 109px;
+  padding: 12px;
+  color: #122339;
+  margin-right: 6px;
+  border-radius: 5px;
+}
+#pulseArena .status {
+  color: #88ffdf;
+  margin: 12px 0;
+  max-width: 480px;
+}
+#pulseArena .ready,
+#pulseArena .hostPulse {
+  background: #61ebd4;
+  color: #102233;
+}
+#pulseArena .squad {
+  position: absolute;
+  top: 11%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #081d32df;
+  padding: 6px 14px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+#pulseArena .squad:empty {
+  display: none;
+}
+#pulseArena .menu {
+  overflow: auto;
+}
+#pulseArena .card {
+  margin: auto 0;
+}
