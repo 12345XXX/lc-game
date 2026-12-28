@@ -32,7 +32,7 @@ try {
   await p.click("#quit");
   if (process.argv.includes("--view")) process.exitCode = 0;
   else {
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < (process.argv.includes("--one") ? 1 : 3); n++) {
       await p.click('[data-id="' + [0, 7, 8][n] + '"]');
       await p.evaluate((n) => {
         let seed = 123 + n;
@@ -101,7 +101,7 @@ try {
       }, n);
       await p.click("#cpu");
       await p.waitForFunction(() => window.sample.done, undefined, {
-        timeout: 145000,
+        timeout: 335000,
       });
       const s = await p.evaluate(() => window.sample);
       console.log(

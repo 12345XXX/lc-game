@@ -331,7 +331,7 @@ input {
 }
 #readout {
   position: absolute;
-  top: 135px;
+  top: 176px;
   left: 43px;
   font: bold 15px monospace;
   background: #101429cb;
@@ -369,4 +369,13 @@ input {
   font-weight: 800;
   background: #13182ccb;
   padding: 4px 8px;
+}
+button.skill {
+  background: transparent;
+  padding: 0 4px;
+  border-radius: 2px;
+}
+button.skill:hover {
+  background: #fff1;
+  outline: 1px solid var(--c);
 }

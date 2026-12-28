@@ -7,6 +7,11 @@ import {
   fighter,
   codes,
   commands,
+  SPECIAL,
+  A,
+  S,
+  D,
+  SUPER,
   title,
   type Game,
 } from "./game.ts";
@@ -104,7 +109,7 @@ export function openFight(exit: () => void) {
     view = team[slot];
     screen.innerHTML = `<div id="select"><header><b><em>///</em> SUN CIRCUIT　<small>太阳宫街赛　 /　格斗模式</small></b><button id="back">← 返回车库</button></header>
 <div id="pick"><div><div class="row"><h1>组建战队</h1><small>TEAM SELECT　/　3 VS 3</small></div><div id="cards"></div>
-<div class="order" id="order"></div><p style="color:#aeb9d3;font-size:15px">先点出场位，再选人物　·　选中队友可交换顺序</p></div>
+<div class="order" id="order"></div><p style="color:#aeb9d3;font-size:15px">点出场位换人　·　点右侧招式直接试招</p></div>
 <div><div id="hero"><canvas width="490" height="466" id="avatar"></canvas><div id="bio"></div></div>
 <div class="row" id="actions"><button id="lab">训练场</button><button class="primary" id="cpu">人机对战 ↗</button><button id="hostFight">开房</button><input id="pin" placeholder="4 位房号" maxlength="4" inputmode="numeric"><button id="joinFight">加入</button></div>
 <div id="status"></div></div></div></div>`;
@@ -135,11 +140,12 @@ export function openFight(exit: () => void) {
     };
     refresh();
   }
-  function list(id: number) {
+  function list(id: number, preview = true) {
+    const tag = preview ? "button" : "div";
     return roster[id].moves
       .map(
         (m, i) =>
-          `<div class="skill"><kbd>${["P", "A", "S", "D", "空格"][i]}</kbd><span>${commands[i]}</span><b>${m}</b></div>`,
+          `<${tag} class="skill" data-skill="${i}"><kbd>${["P", "A", "S", "D", "空格"][i]}</kbd><span>${commands[i]}</span><b>${m}</b></${tag}>`,
       )
       .join("");
   }
@@ -148,6 +154,24 @@ export function openFight(exit: () => void) {
     $("hero").style.setProperty("--c", r.color);
     $("bio").innerHTML =
       `<small>0${view + 1}　/　${r.tag}</small><h1>${r.name}</h1><strong>${r.job}　·　${r.style}</strong><div id="moves">${list(view)}</div><p>${r.tip}</p>`;
+    root
+      .querySelectorAll<HTMLButtonElement>("#moves button")
+      .forEach((button, i) => {
+        button.title = "点击进入训练场试招";
+        button.onclick = () => {
+          if (socket) return;
+          start("lab");
+          // Use the usual input pipeline, with a reachable dummy for close attacks.
+          g.p[1].x =
+            g.p[0].x +
+            (i === 4 && [0, 2, 6, 8].includes(view)
+              ? 380
+              : i === 1 && view === 2
+                ? 220
+                : 93);
+          edges = [SPECIAL, A, S, D, SUPER][i];
+        };
+      });
     $("order").innerHTML = team
       .map(
         (id, i) =>
@@ -299,7 +323,7 @@ export function openFight(exit: () => void) {
     const id = g.p[side].id;
     screen.insertAdjacentHTML(
       "beforeend",
-      `<div id="modal"><div class="sheet"><h1>${roster[id].name}　/　招式</h1>${list(id)}<p>${roster[id].tip} 大招消耗两格气。方向按面朝右标注，换边后左右互换。</p><p>站立、蹲下、空中各有四种拳腿。轻击命中接重击，再接必杀。按住后退站防，斜下后蹲防。双击方向冲刺。J+K 翻滚，近身 →+U+I 投或拆投。</p>${mode === "lab" ? "<p>R 重置　B 判定框　N 单帧　V 录制 / 停止录制自己的动作　C 假人循环回放 / 停止</p>" : ""}<div class="row"><button id="home">回车库</button><button id="resume" class="primary">${mode === "online" ? "联机未暂停 · 关闭" : "继续　Esc"}</button></div></div></div>`,
+      `<div id="modal"><div class="sheet"><h1>${roster[id].name}　/　招式</h1>${list(id, false)}<p>${roster[id].tip} 大招消耗两格气。方向按面朝右标注，换边后左右互换。</p><p>站立、蹲下、空中各有四种拳腿。轻击命中接重击，再接必杀。按住后退站防，斜下后蹲防。双击方向冲刺。J+K 翻滚，近身 →+U+I 投或拆投。</p>${mode === "lab" ? "<p>R 重置　B 判定框　N 单帧　V 录制 / 停止录制自己的动作　C 假人循环回放 / 停止</p>" : ""}<div class="row"><button id="home">回车库</button><button id="resume" class="primary">${mode === "online" ? "联机未暂停 · 关闭" : "继续　Esc"}</button></div></div></div>`,
     );
     $("home").onclick = leave;
     $("resume").onclick = menu;
