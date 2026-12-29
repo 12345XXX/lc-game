@@ -1,11 +1,12 @@
 import { WebSocket } from "ws";
 import { once } from "node:events";
 import assert from "node:assert/strict";
-import { fleet } from "./garage.ts";
+import { fleet, carIndex } from "./garage.ts";
 const peers = [];
 try {
   let code = "";
-  for (const car of [0, 1, 2, 3, 4, 5, 6, 999]) {
+  const choices = [0, 1, 2, 3, 4, 5, 6, 999];
+  for (const car of choices) {
     const socket = new WebSocket(
       `ws://127.0.0.1:${process.env.PORT || 5173}/race`,
     );
@@ -27,7 +28,7 @@ try {
         if (!data.started || data.tick < 60) continue;
         assert.equal(data.players.length, 8);
         for (const [index, p] of data.players.entries()) {
-          const car = index < fleet.length ? index : 0;
+          const car = carIndex(choices[index]);
           assert.equal(p.car, car);
           assert.equal(p.s.car, car);
           assert(

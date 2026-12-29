@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1">
+  <stop stop-color="#0b132e"/><stop offset=".66" stop-color="#17445b"/><stop offset="1" stop-color="#c78450"/>
+ </linearGradient>
+ <linearGradient id="moon" x2="0" y2="1">
+  <stop stop-color="#ffdc87"/><stop offset="1" stop-color="#e26336"/>
+ </linearGradient>
+ <path id="cloud" d="M-20 24h150c29 0 24-18 11-18h-29c-20 0-16-18-5-18h66c20 0 17 14 6 14h-13c-14 0-11 11-2 11h89M13 32h134c19 0 19-11 44-11h13"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h800v420H0z"/>
+<g transform="translate(464 143)">
+ <circle r="100" fill="url(#moon)"/>
+ <g fill="none" stroke="#ffce72"><circle r="108" opacity=".6"/><circle r="119" opacity=".18"/></g>
+</g>
+<path fill="#143349" d="M0 197l79 54 23-6 104 70 109-48 50 17 163-64 60 51 90-27 122-81v257H0"/>
+<path fill="#0f263e" d="M0 249l83 69 68-16 108 54 79-31 110 21 112-60 86 12 154-79v201H0"/>
+<path fill="#091a30" d="M0 298l180 81 204-21 83 21 126-43 50 4 157-61v141H0"/>
+<g fill="none" stroke="#f8c871" stroke-width="2" opacity=".52">
+ <use href="#cloud" transform="translate(-27 57)"/><use href="#cloud" transform="translate(841 74) scale(-1.2 1.2)"/>
+ <use href="#cloud" transform="translate(821 344) scale(-1.6 1.3)"/>
+</g>
+<path stroke="#ffe192" stroke-linecap="round" stroke-width="3" d="M74 132h.1M184 28h.1M263 73h.1M326 31h.1M650 45h.1M720 168h.1M546 23h.1M570 337h.1M747 310h.1M46 69h.1"/>
+</svg>

@@ -1,3 +1,4 @@
+import { dragonGate } from "./dragon-access.ts";
 import { stepGrid, enqueue } from "./grid.ts";
 import { trackIndex } from "./tracks.ts";
 import { carIndex } from "./garage.ts";
@@ -103,7 +104,9 @@ function returnToLobby(room) {
   }
 }
 let id = 0;
-ws.on("connection", (socket) => {
+const gate = dragonGate(process.env.DRAGON_PIN);
+ws.on("connection", (socket, request) => {
+  const address = request.socket.remoteAddress ?? "unknown";
   if (ws.clients.size > 128) return socket.close(1013);
   let alive = true;
   const heartbeat = setInterval(() => {
@@ -141,6 +144,13 @@ ws.on("connection", (socket) => {
     if (!p) {
       let code = String(m.code || "");
       const error = (error: string) => socket.send(JSON.stringify({ error }));
+      const denied = gate(m.car, m.pin, address);
+      if (denied) return error(denied);
+      if (m.solo === true) {
+        socket.send(JSON.stringify({ solo: true }));
+        socket.close();
+        return;
+      }
       if (code) {
         room = rooms.get(code);
         if (!room || room.started || room.players.size >= 8)

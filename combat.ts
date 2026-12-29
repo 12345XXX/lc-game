@@ -18,10 +18,10 @@ export const combatState = () => ({
 // Both prediction and server contacts use the same 60 Hz thrust arc.
 export function altitude(s: State) {
   const spec = fleet[s.car];
-  if (!s.active || spec.kind !== "flight") return 0;
+  if (!s.active || !spec.flight) return 0;
   // Half-cosine ramps for takeoff and landing with a sustained cruise.
   const ramp = Math.min(1, s.active / 36, (spec.duration - s.active) / 36);
-  return 2.1 * (1 - Math.cos(Math.PI * ramp));
+  return spec.flight.height * 0.5 * (1 - Math.cos(Math.PI * ramp));
 }
 export function notifyHit(s: State, text: string) {
   s.hit = text;
@@ -55,8 +55,17 @@ export function updateSkill(s: State, pressed: boolean, turn: number) {
   s.loss = 0;
   notifyHit(s, spec.skill);
   switch (spec.kind) {
+    case "dragon":
     case "flight":
-      s.v = Math.min(s.rush ? Infinity : s.boost ? 75 : 68, s.v + 16);
+      if (spec.kind === "dragon") {
+        s.stagger = s.contact = s.impact = s.yaw = s.slip = 0;
+        s.tanks = Math.min(2, s.tanks + 1);
+        if (s.tanks === 2) s.charge = 0;
+      }
+      s.v = Math.min(
+        s.rush ? Infinity : s.boost ? spec.flight.nitro : spec.flight.cap,
+        s.v + spec.flight.launch,
+      );
       s.slide = s.clean = s.kick = 0;
       break;
     case "pulse":
@@ -229,7 +238,13 @@ function bump(a: Driver, b: Driver, length: number) {
   }
 }
 export function resolveKarts(drivers: Driver[], length: number) {
-  const live = drivers.filter((p) => !p.s.resetTimer && p.s.d < 3 * length);
+  // Dragon phase ignores both skills and solid contacts, including the ramps.
+  const live = drivers.filter(
+    ({ s }) =>
+      !s.resetTimer &&
+      s.d < 3 * length &&
+      !(s.active && fleet[s.car].kind === "dragon"),
+  );
   for (const a of live)
     for (const b of live)
       if (a !== b) strike(a, b, gap(a.s, b.s, length), b.s.lane - a.s.lane);

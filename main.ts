@@ -106,7 +106,7 @@ const stand = mesh(
   -0.095,
   0,
 );
-mesh(
+const plinth = mesh(
   studio,
   new T.CylinderGeometry(2.48, 2.45, 0.12, 80),
   0x163958,
@@ -121,6 +121,10 @@ let k = 0,
 function select(n) {
   k = (n + fleet.length) % fleet.length;
   const spec = fleet[k];
+  const dragon = spec.kind === "dragon";
+  $("garage").classList.toggle("dragon", dragon);
+  stand.visible = plinth.visible = !dragon;
+  if (dragon) models[k].userData.effects.shadow.visible = false;
   models.forEach((v, i) => {
     studio.add(v);
     v.visible = i === k;
@@ -136,7 +140,7 @@ function select(n) {
     spec.style +
     "</small>";
   $("skillInfo").textContent =
-    (mobile ? "" : "F · ") +
+    (spec.kind === "dragon" ? "口令解锁 · " : mobile ? "" : "F · ") +
     spec.skill +
     "  /  " +
     spec.cooldown +
@@ -147,7 +151,7 @@ function select(n) {
       [rush ? "基准速度" : "极速", Math.round(spec.speed * 3.6) + " km/h"],
       ["加速", spec.acceleration + " m/s²"],
       ["抓地", Math.round(spec.grip * 100) + "%"],
-      ["集气", Math.round(spec.charge * 100) + "%"],
+      ["集气", Math.round(spec.charge * 1000) / 10 + "%"],
     ].map(([label, value]) => {
       const item = document.createElement("div");
       const score = document.createElement("b");
@@ -159,6 +163,7 @@ function select(n) {
 }
 cars.forEach((name, j) => {
   const btn = document.createElement("button");
+  if (fleet[j].kind === "dragon") btn.dataset.dragon = "";
   btn.innerHTML =
     '<b style="background:' + fleet[j].color + '">0' + (j + 1) + "</b>" + name;
   btn.onclick = () => select(j);
@@ -389,7 +394,7 @@ window.onkeydown = (e) => {
     keys.add(e.code);
     if (racing) buffer.change(controls());
   }
-  if (!racing && !sock && e.code.startsWith("Arrow")) {
+  if (!racing && !sock && !lock.open && e.code.startsWith("Arrow")) {
     e.preventDefault();
     select(
       k +
@@ -547,6 +552,7 @@ function removeVehicle(v: T.Group) {
   track.remove(v);
   v.traverse((obj) => {
     if (obj instanceof T.Mesh || obj instanceof T.Sprite) {
+      if (obj instanceof T.InstancedMesh) obj.dispose();
       if (obj instanceof T.Mesh) obj.geometry.dispose();
       obj.material.map?.dispose();
       obj.material.dispose();
@@ -570,10 +576,11 @@ function clearRace() {
 }
 $("recordsOpen").onclick = () => showHistory(recordName(), cars);
 $("rematch").onclick = () => {
+  if ($("result").hidden || !racing) return;
   if (sock) sock.send(JSON.stringify({ rematch: true }));
   else {
     clearRace();
-    $("solo").click();
+    startSolo();
   }
 };
 function enterRace() {
@@ -630,7 +637,43 @@ function addKart(p) {
   track.add(v);
   v.userData.state = { ...p.s };
 }
-function connect(code) {
+const lock = $("dragonLock") as HTMLDialogElement;
+const pinInput = $("dragonPin") as HTMLInputElement;
+const unlock = $("lockGo") as HTMLButtonElement;
+let pendingCode: string | null = null;
+function requestRace(code: string | null) {
+  if (sock || racing) return;
+  if (fleet[k].kind !== "dragon")
+    return code === null ? startSolo() : connect(code);
+  pendingCode = code;
+  $("pinError").textContent = "";
+  pinInput.value = "";
+  unlock.disabled = false;
+  lock.showModal();
+  pinInput.focus();
+}
+function cancelLock() {
+  pinInput.value = "";
+  if (sock && lock.open) {
+    sock.close();
+    sock = null;
+  }
+  lock.close();
+}
+$("lockCancel").onclick = cancelLock;
+lock.oncancel = (e) => {
+  e.preventDefault();
+  cancelLock();
+};
+$("dragonForm").onsubmit = (e) => {
+  e.preventDefault();
+  if (!/^\d{4}$/.test(pinInput.value) || sock) return;
+  unlock.disabled = true;
+  $("pinError").textContent = "正在验证…";
+  connect(pendingCode, pinInput.value);
+  pinInput.value = "";
+};
+function connect(code: string | null, pin?: string) {
   if (sock) return;
   if (sound) motor.unlock();
   $("error").textContent = "";
@@ -639,26 +682,51 @@ function connect(code) {
       location.host +
       "/race",
   ));
-  ws.onopen = () =>
-    ws.send(JSON.stringify({ code, car: k, track: course.id, rush }));
+  const car = k;
+  ws.onopen = () => {
+    ws.send(
+      JSON.stringify({
+        code,
+        car,
+        track: course.id,
+        rush,
+        pin,
+        solo: code === null,
+      }),
+    );
+    pin = undefined;
+  };
   ws.onclose = () => {
     if (sock === ws) {
       sock = null;
-      $("error").textContent = "连接已断开，请重新进入";
+      unlock.disabled = false;
+      $(lock.open ? "pinError" : "error").textContent =
+        "连接已断开，请重新进入";
       $("garage").hidden = false;
       $("hud").hidden = $("lobby").hidden = true;
       clearRace();
     }
   };
   ws.onmessage = (e) => {
+    if (sock !== ws) return;
     const m = JSON.parse(e.data);
     if (m.error) {
-      $("error").textContent = m.error;
+      unlock.disabled = false;
+      $(lock.open ? "pinError" : "error").textContent = m.error;
+      if (lock.open) pinInput.focus();
       sock = null;
       ws.close();
       return;
     }
+    if (m.solo && code === null) {
+      sock = null;
+      ws.close();
+      lock.close();
+      startSolo();
+      return;
+    }
     if (m.id) {
+      if (lock.open) lock.close();
       self = m.id;
       setRush(m.rush === true);
       choose(trackIndex(m.track));
@@ -707,7 +775,7 @@ function connect(code) {
     if (tick > 0) history.forEach((i) => step(local, i));
   };
 }
-$("solo").onclick = () => {
+function startSolo() {
   if (sock || racing) return;
   self = 0;
   tick = -180;
@@ -715,11 +783,12 @@ $("solo").onclick = () => {
   players = [{ id: 0, car: k, s: local, time: 0, laps: [] }];
   addKart(players[0]);
   enterRace();
-};
-$("host").onclick = () => connect("");
+}
+$("solo").onclick = () => requestRace(null);
+$("host").onclick = () => requestRace("");
 $("enter").onclick = () =>
   /^\d{4}$/.test($("code").value)
-    ? connect($("code").value)
+    ? requestRace($("code").value)
     : ($("error").textContent = "请输入 4 位房号");
 $("start").onclick = () => sock.send('{"start":true}');
 const g = $("map").getContext("2d");
@@ -792,7 +861,7 @@ $("help").onclick = () =>
   ($(rush ? "rushManual" : "manual") as HTMLDialogElement).showModal();
 
 function instruments() {
-  const flying = fleet[local.car].kind === "flight" && local.active > 0;
+  const flying = !!fleet[local.car].flight && local.active > 0;
   const d = (local.d + L) % L;
   const next = signs.find((v) => v.d > d) ?? signs[0];
   const distance = Math.round((next.d - d + L) % L);
@@ -897,17 +966,27 @@ function instruments() {
   if (flying && !local.contact) {
     $("action").hidden = false;
     prompt =
-      (local.active <= 36
-        ? "准备落地"
-        : altitude(local) > 1.6
-          ? local.boost
-            ? "氮气飞越中"
-            : "飞越中"
-          : "升空中") +
-      " · " +
-      altitude(local).toFixed(1) +
-      " m";
+      spec.kind === "dragon"
+        ? (local.active <= 36
+            ? "即将落地"
+            : local.boost
+              ? "龙腾 · 氮气冲刺"
+              : "龙腾 · 无敌") +
+          " " +
+          (local.active / 60).toFixed(1) +
+          "s"
+        : (local.active <= 36
+            ? "准备落地"
+            : altitude(local) > 1.6
+              ? local.boost
+                ? "氮气飞越中"
+                : "飞越中"
+              : "升空中") +
+          " · " +
+          altitude(local).toFixed(1) +
+          " m";
   }
+  $("action").classList.toggle("golden", flying && spec.kind === "dragon");
   $("message").textContent = prompt;
   $("launch").hidden = tick > 0;
   if (tick <= 0)
@@ -987,10 +1066,17 @@ function race(delta) {
     const shock = goal.impact * goal.impact;
     const body = v.userData.effects.body ?? v;
     body.rotation.z = -s.yaw * 0.12 + shock * goal.side * 0.19;
-    const flying = fleet[goal.car].kind === "flight" && goal.active > 0;
+    const flying = !!fleet[goal.car].flight && goal.active > 0;
     const height = altitude(goal);
     body.position.y = height + shock * 0.14;
-    if (fleet[goal.car].kind === "flight") {
+    const dragon = fleet[goal.car].kind === "dragon";
+    v.userData.effects.shimmer?.(
+      reduceMotion ? 0 : tick / 60,
+      flying,
+      false,
+      s.yaw,
+    );
+    if (fleet[goal.car].flight) {
       const shadow = v.userData.effects.shadow;
       body.rotation.x =
         flying && !reduceMotion
@@ -1009,6 +1095,8 @@ function race(delta) {
       ring.scale.setScalar(
         wave ? 1 + progress * (spec.kind === "pulse" ? 5 : 8) : 1.54,
       );
+      if (dragon)
+        ring.scale.setScalar(1.8 + 0.22 * Math.sin(progress * Math.PI * 10));
       ring.material.opacity = wave ? 1 - progress : 0.8;
       ring.position.y = flying
         ? 0.08
@@ -1019,7 +1107,8 @@ function race(delta) {
     const effects = v.userData.effects;
     const blazing =
       goal.rush && goal.v > fleet[goal.car].speed && !goal.contact;
-    effects.jets.visible = !!(blazing || flying || goal.boost || goal.spray);
+    effects.jets.visible =
+      !dragon && !!(blazing || flying || goal.boost || goal.spray);
     effects.jets.scale.set(
       goal.boost ? 1.45 : 1,
       1.25,
@@ -1207,14 +1296,26 @@ function frame(now) {
   else {
     camera.fov = 37;
     camera.updateProjectionMatrix();
+    const dragon = fleet[k].kind === "dragon";
     const radius = mobile
-      ? Math.max(6.6, 8.4 / camera.aspect)
+      ? dragon
+        ? Math.max(5.65, 9.28 / camera.aspect)
+        : Math.max(6.6, 8.4 / camera.aspect)
       : Math.max(9.55, 14.5 / camera.aspect);
-    camera.position.set(0, 2.9, radius);
-    camera.lookAt(0, 0.77, 0);
+    camera.position.set(0, dragon ? 1.68 : 2.9, radius);
+    camera.lookAt(0, dragon ? 1.04 : 0.77, 0);
     const offset = radius * 0.141 * camera.aspect;
     studio.position.x = mobile ? 0 : offset;
-    models[k].rotation.y = -0.74 + 0.23 * Math.sin(now / 2400);
+    models[k].userData.effects.shimmer?.(
+      reduceMotion ? 0 : now / 1000,
+      false,
+      true,
+    );
+    models[k].rotation.y = dragon
+      ? reduceMotion
+        ? 0
+        : 0.075 * Math.sin(now / 1800)
+      : -0.74 + 0.23 * Math.sin(now / 2400);
     renderer.render(studio, camera);
   }
   requestAnimationFrame(frame);

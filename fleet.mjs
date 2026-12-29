@@ -31,16 +31,19 @@ try {
   await page.evaluate(() =>
     window.addEventListener("lap-sample", (e) => (window.sample = e.detail)),
   );
+  const testCar = fleet.findIndex((v) => v.kind === "flight");
+  await page.locator("#list button").nth(testCar).click();
   await page.click("#solo");
   await page.keyboard.down("ArrowUp");
   await page.waitForFunction(() => window.sample?.v > 20);
   const sample = await page.evaluate(() => window.sample);
-  assert.equal(sample.car, fleet.length - 1);
+  assert.equal(sample.car, testCar);
   assert(
-    Math.abs(sample.v - (sample.tick / 60) * fleet.at(-1).acceleration) < 0.001,
+    Math.abs(sample.v - (sample.tick / 60) * fleet[testCar].acceleration) <
+      0.001,
   );
   assert.deepEqual(errors, []);
-  console.log("七车选车、仪表、Roadster 发车加速度通过", sample.tick, sample.v);
+  console.log("八车选车、仪表、Roadster 发车加速度通过", sample.tick, sample.v);
 } finally {
   await browser.close();
 }

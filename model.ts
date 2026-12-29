@@ -1,3 +1,4 @@
+import { goldDragon } from "./dragon.ts";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 export function paint(w, h, draw) {
@@ -56,7 +57,10 @@ export function kart(k) {
     v.rotation.z = Math.PI / 2;
     return v;
   };
-  if (k === 6) {
+  let shimmer;
+  if (k === 7) {
+    shimmer = goldDragon(root, paint);
+  } else if (k === 6) {
     const glass = new T.MeshStandardMaterial({
       color: 0x102236,
       roughness: 0.16,
@@ -334,9 +338,9 @@ export function kart(k) {
   shadow.rotation.x = -Math.PI / 2;
   const jets = new T.Group(),
     sparks = new T.Group();
-  jets.position.z = k === 6 ? -1.88 : -1.3;
+  jets.position.z = k === 6 || k === 7 ? -1.88 : -1.3;
   for (const side of [-1, 1]) {
-    for (const size of [1, 0.56]) {
+    for (const size of k === 7 ? [] : [1, 0.56]) {
       const flame = mesh(
         jets,
         new T.ConeGeometry(0.19 * size, 1.7 * size, 12),
@@ -371,6 +375,7 @@ export function kart(k) {
     new T.MeshBasicMaterial({
       color: [
         0xffb429, 0x53deff, 0xff4720, 0x27ff9e, 0xcd83ff, 0x95faff, 0x35dfff,
+        0xffb617,
       ][k],
       side: T.DoubleSide,
       transparent: true,
@@ -382,10 +387,10 @@ export function kart(k) {
   );
   ring.rotation.x = -Math.PI / 2;
   ring.visible = false;
-  if (k === 6) {
+  if (k === 6 || k === 7) {
     const base = new T.Group();
     base.add(root, shadow, ring);
-    base.userData.effects = { jets, sparks, ring, shadow, body: root };
+    base.userData.effects = { jets, sparks, ring, shadow, body: root, shimmer };
     return base;
   }
   root.userData.effects = { jets, sparks, ring, shadow };

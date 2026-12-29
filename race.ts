@@ -129,8 +129,12 @@ export function step(s: State, i: Input) {
     s[key] = Math.max(0, s[key] - dt);
   updateSkill(s, !!i.skill, i.turn);
   if (s.resetTimer > 0) return;
-  const flying = spec.kind === "flight" && s.active > 0;
-  const clear = flying && altitude(s) > 1.6;
+  const flying = !!spec.flight && s.active > 0;
+  const dragon = spec.kind === "dragon";
+  const phased = dragon && flying;
+  const clear = phased || (flying && altitude(s) > 1.6);
+  const nitroCap = dragon ? 78 : 60;
+  const sprayCap = (chain: number) => jetCap(chain) * (dragon ? 1.3 : 1);
   s.neutral = i.turn === 0 ? s.neutral + dt : 0;
   if (!s.window) s.shots = 0;
   if (!s.chainTime) s.chain = 0;
@@ -211,20 +215,22 @@ export function step(s: State, i: Input) {
     s.spray = 0.72;
     // Each tap should be perceptible even if the prior exhaust hasn't faded.
     s.v = Math.min(
-      s.rush ? Infinity : Math.max(s.v, s.boost ? 62 : jetCap(s.chain)),
+      s.rush
+        ? Infinity
+        : Math.max(s.v, s.boost ? nitroCap + 2 : sprayCap(s.chain)),
       s.v + (s.chain > 1 ? 5.4 : 3.6),
     );
   }
   const cap = flying
     ? s.boost
-      ? 75
-      : 68
+      ? spec.flight.nitro
+      : spec.flight.cap
     : s.boost
-      ? 60
+      ? nitroCap
       : s.active && spec.kind === "ram"
         ? 54
         : s.spray
-          ? jetCap(s.chain)
+          ? sprayCap(s.chain)
           : spec.speed;
   if (s.stagger) s.v = Math.max(-8, s.v - dt * 18);
   if (s.rush) {
@@ -232,9 +238,7 @@ export function step(s: State, i: Input) {
     const excess = Math.max(0, s.v - spec.speed);
     const thrust = s.v < spec.speed ? spec.acceleration : 4 / (1 + excess / 9);
     const extra = flying
-      ? s.boost
-        ? 23
-        : 13
+      ? spec.flight.thrust + (s.boost ? (dragon ? 13 : 10) : 0)
       : s.boost
         ? 10
         : s.spray || (s.active && spec.kind === "ram")
@@ -247,30 +251,36 @@ export function step(s: State, i: Input) {
   else
     s.v = Math.min(
       cap,
-      s.v + dt * (flying || s.boost || s.spray ? 37 : spec.acceleration),
+      s.v +
+        dt *
+          (flying || s.boost || s.spray
+            ? dragon
+              ? 48.1
+              : 37
+            : spec.acceleration),
     );
   const a = heading(s.d - 2),
     b = heading(s.d + 4);
   const bend = Math.atan2(Math.sin(b - a), Math.cos(b - a)) / 6;
   // Roadster downforce limits outward slip as turbo speeds rise.
-  const bendSpeed =
-    spec.kind === "flight" && s.v > 68 ? 68 + (s.v - 68) * 0.2 : s.v;
+  const bendSpeed = spec.flight && s.v > 68 ? 68 + (s.v - 68) * 0.2 : s.v;
   const push =
     clamp((bend * bendSpeed * 0.4) / spec.grip, 0.69) *
-    (flying ? 0.23 : s.active && spec.kind === "frost" ? 0.48 : 1);
+    (phased ? 0 : flying ? 0.23 : s.active && spec.kind === "frost" ? 0.48 : 1);
   // Short re-entries need less lateral travel. Let a committed drift
   // compensate for some outward push only when steering into the bend.
   const steering = drift
     ? s.linked
       ? 0.19
       : 0.25 + Math.max(0, push * i.turn) * 0.55
-    : (s.rush || spec.kind === "flight") && push * i.turn > 0
+    : (s.rush || spec.flight) && push * i.turn > 0
       ? 0.235 + 0.65 * Math.max(0, Math.abs(push) - 0.18)
       : 0.235;
   let target = s.cutLock ? 0 : clamp(steering * i.turn - push, 0.77);
+  // Follow the road in track coordinates. Releasing steering recenters the dragon.
+  if (phased && !i.turn) target = clamp(-s.lane * 0.065, 0.19);
   // Keep short mobile taps controllable as straight-line speed climbs.
-  if (spec.kind === "flight" && s.v > 55 && !drift)
-    target *= 55 / s.v;
+  if (spec.flight && s.v > 55 && !drift) target *= 55 / s.v;
   // Vector the thrusters toward the road before touchdown.
   if (clear && Math.abs(s.lane) > 5) {
     const side = Math.sign(s.lane);
@@ -279,8 +289,7 @@ export function step(s: State, i: Input) {
   // Ease outward yaw near a barrier only while linking jets.
   if ((s.shots || s.spray || s.linked) && s.lane * target > 0)
     target *= 1 - 0.75 * Math.min(1, Math.max(0, (Math.abs(s.lane) - 4) / 3));
-  const response =
-    spec.kind === "flight" ? Math.min(18, Math.max(9, s.v / 7)) : 9;
+  const response = spec.flight ? Math.min(18, Math.max(9, s.v / 7)) : 9;
   s.yaw +=
     (target - s.yaw) *
     (1 - Math.exp(-dt * (s.cutLock ? 24 : drift ? 6.5 : response)));

@@ -1,4 +1,24 @@
-export const fleet = [
+const roadster = {
+  acceleration: 19,
+  speed: 45,
+  grip: 1.1,
+  charge: 1.15,
+  flight: { cap: 68, nitro: 75, launch: 16, height: 4.2, thrust: 13 },
+};
+const golden = (base: number) => Math.round(base * 1300) / 1000;
+type Car = Partial<Pick<typeof roadster, "flight">> &
+  Omit<typeof roadster, "flight"> & {
+    name: string;
+    kind: string;
+    skill: string;
+    cooldown: number;
+    duration: number;
+    description: string;
+    call: string;
+    color: string;
+    style: string;
+  };
+export const fleet: Car[] = [
   {
     name: "大黄狗",
     kind: "pulse",
@@ -99,10 +119,29 @@ export const fleet = [
     call: "SKY 07",
     color: "#c51039",
     style: "飞行",
-    acceleration: 19,
-    speed: 45,
-    grip: 1.1,
-    charge: 1.15,
+    ...roadster,
+  },
+  {
+    name: "创始人·金龙",
+    kind: "dragon",
+    skill: "龙腾",
+    cooldown: 7,
+    duration: 300,
+    description: "无敌飞行 5 秒，补一瓶氮气，自动过弯",
+    call: "GOLDEN 08",
+    color: "#ac5a08",
+    style: "龙腾",
+    acceleration: golden(roadster.acceleration),
+    speed: golden(roadster.speed),
+    grip: golden(roadster.grip),
+    charge: golden(roadster.charge),
+    flight: {
+      cap: golden(roadster.flight.cap),
+      nitro: golden(roadster.flight.nitro),
+      launch: golden(roadster.flight.launch),
+      height: golden(roadster.flight.height),
+      thrust: golden(roadster.flight.thrust),
+    },
   },
 ];
 export const carIndex = (n: unknown) =>

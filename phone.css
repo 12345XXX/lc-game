@@ -578,3 +578,23 @@ html:not(.phone) #ability {
     gap: 3px;
   }
 }
+
+.phone #garage.dragon #showroom {
+  background: #102442 url("./dragon-sky.svg") center / cover;
+}
+.phone #garage.dragon #caption {
+  color: #ffdf90;
+  background: linear-gradient(90deg, #08192ff2, #08192f99);
+}
+.phone #garage.dragon #caption small {
+  color: #ffca74;
+}
+@media (max-width: 370px), (orientation: portrait) and (max-height: 720px) {
+  .phone #garage.dragon #caption {
+    padding: 5px 9px;
+    font-size: 14px;
+  }
+  .phone #garage.dragon #caption small {
+    display: none;
+  }
+}

@@ -117,7 +117,7 @@ test("服务器只接收技能按键，无法指定冷却、伤害、车型或�
 test("八车混跑三圈时进度有限，过线冻结，分段之和等于总时间", () => {
   const drivers = Array.from({ length: 8 }, (_, i) => ({
     grid: i + 1,
-    s: create(i, i % 6),
+    s: create(i, i),
     time: 0,
     laps: [],
     input: { ...gas },
@@ -196,4 +196,41 @@ test("Roadster 经典极速、腾飞提速、空中氮气和落地惯性", () =>
   step(s, gas);
   assert(beforeLanding > 68 && Math.abs(beforeLanding - s.v - 14 / 60) < 1e-8);
   assert.equal(altitude(s), 0);
+});
+
+test("金龙起飞至最后一步免疫技能与碰撞，落地恢复接触", () => {
+  for (const active of [300, 150, 1, 0]) {
+    const a = car(1, 7, 80, 0, 52),
+      b = car(2, 0, 82);
+    a.s.active = active;
+    b.s.active = fleet[0].duration;
+    resolveKarts([a, b], L);
+    if (active) {
+      assert.equal(a.s.v, 52);
+      assert.equal(a.s.immunity, 0);
+      assert.equal(b.s.v, 30);
+    } else assert(a.s.v < 52);
+  }
+});
+test("龙腾解除受击、回中、赠氮气、满速飞行并保留复位冷却", () => {
+  const s = car(1, 7, 0, 8, 49).s;
+  s.stagger = 20;
+  step(s, { ...gas, skill: true });
+  assert.equal(s.active, 300);
+  assert.equal(s.stagger, 0);
+  assert.equal(s.tanks, 1);
+  for (let i = 0; i < 80; i++) step(s, gas);
+  assert(Math.abs(s.lane) < 0.5 && !s.contact);
+  assert.equal(s.v, 88.4);
+  assert.equal(altitude(s), 5.46);
+  step(s, { ...gas, boost: true });
+  for (let i = 0; i < 32; i++) step(s, gas);
+  assert.equal(s.v, 97.5);
+  assert.equal(s.tanks, 0);
+  const copy = { ...s };
+  step(copy, { ...gas, reset: true });
+  assert.equal(copy.active, 0);
+  assert(copy.cooldown > 0);
+  while (s.active) step(s, gas);
+  assert.equal(s.cooldown, 120);
 });

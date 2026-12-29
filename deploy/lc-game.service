@@ -6,6 +6,7 @@ After=lc-game.socket
 [Service]
 WorkingDirectory=/opt/lc-game/app
 Environment=NODE_ENV=production
+EnvironmentFile=-/etc/lc-game/dragon.env
 ExecStart=/opt/lc-game/bin/node /opt/lc-game/app/server.ts
 DynamicUser=yes
 NoNewPrivileges=yes

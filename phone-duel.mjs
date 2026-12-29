@@ -1,3 +1,6 @@
+import { dragonGate } from "./dragon-access.ts";
+const testPin = "0009",
+  gate = dragonGate(testPin);
 // Two mobile clients and the authoritative physics share an in-memory match.
 // No HTTP or WebSocket listener. This does not simulate network latency.
 import { chromium } from "playwright";
@@ -37,6 +40,8 @@ try {
       ws.onMessage((raw) => {
         const msg = JSON.parse(raw);
         if (msg.car !== undefined) {
+          const error = gate(msg.car, msg.pin, String(id));
+          if (error) return ws.send(JSON.stringify({ error }));
           if (!peers.length) rush = msg.rush === true;
           peers.push(ws);
           racers.push({
@@ -82,10 +87,18 @@ try {
   }, 1000 / 60);
   await host.tap("#choose");
   await host.tap("#routes button:nth-child(2)");
-  const flight = process.argv.includes("--flight");
-  if (flight) await host.getByRole("button", { name: /Roadster/ }).tap();
+  const dragon = process.argv.includes("--dragon");
+  const flight = dragon || process.argv.includes("--flight");
+  if (flight)
+    await host
+      .getByRole("button", { name: dragon ? /金龙/ : /Roadster/ })
+      .tap();
   if (process.argv.includes("--rush")) await host.tap("#rush");
   await host.tap("#host");
+  if (dragon) {
+    await host.fill("#dragonPin", testPin);
+    await host.tap("#lockGo");
+  }
   await host.waitForSelector("#lobby");
   await guest.tap("#list button:nth-child(3)");
   await guest.fill("#code", "1234");
@@ -107,14 +120,21 @@ try {
   }
   if (flight) {
     await host.tap("#ability");
-    await host.waitForFunction(() =>
-      document.querySelector("#message").textContent.includes("飞越中"),
+    await host.waitForFunction(
+      (label) => document.querySelector("#message").textContent.includes(label),
+      dragon ? "龙腾" : "飞越中",
     );
-    assert.equal(racers[0].s.car, 6);
+    assert.equal(racers[0].s.car, dragon ? 7 : 6);
+    // The local HUD predicts activation before the match receives the input.
+    for (let n = 0; !racers[0].s.active && n < 60; n++)
+      await new Promise((resolve) => setTimeout(resolve, 16));
     assert(racers[0].s.active > 0);
     await Promise.all(
       pages.map((p, i) =>
-        p.screenshot({ path: "/tmp/roadster-duel-" + i + ".jpg" }),
+        p.screenshot({
+          path:
+            (dragon ? "/tmp/dragon-duel-" : "/tmp/roadster-duel-") + i + ".jpg",
+        }),
       ),
     );
     await host.waitForFunction(
@@ -129,7 +149,7 @@ try {
     assert.equal(racers[0].s.active, 0);
     assert.equal(await host.locator("#ability.live").count(), 0);
     assert(racers[0].s.cooldown > 0);
-    console.log("Roadster landed", racers[0].s.d);
+    console.log(dragon ? "Dragon landed" : "Roadster landed", racers[0].s.d);
   } else {
     await host.tap("#ability");
     await Promise.all([
