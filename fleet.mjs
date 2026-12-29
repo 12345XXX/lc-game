@@ -40,7 +40,7 @@ try {
     Math.abs(sample.v - (sample.tick / 60) * fleet.at(-1).acceleration) < 0.001,
   );
   assert.deepEqual(errors, []);
-  console.log("六车选车、仪表、极地狐发车加速度通过", sample.tick, sample.v);
+  console.log("七车选车、仪表、Roadster 发车加速度通过", sample.tick, sample.v);
 } finally {
   await browser.close();
 }

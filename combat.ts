@@ -15,6 +15,14 @@ export const combatState = () => ({
   feedback: 0,
   bumpLock: 0,
 });
+// Both prediction and server contacts use the same 60 Hz thrust arc.
+export function altitude(s: State) {
+  const spec = fleet[s.car];
+  if (!s.active || spec.kind !== "flight") return 0;
+  return (
+    3.6 * Math.sin((Math.PI * (spec.duration - s.active)) / spec.duration) ** 2
+  );
+}
 export function notifyHit(s: State, text: string) {
   s.hit = text;
   s.feedback = 42;
@@ -47,6 +55,10 @@ export function updateSkill(s: State, pressed: boolean, turn: number) {
   s.loss = 0;
   notifyHit(s, spec.skill);
   switch (spec.kind) {
+    case "flight":
+      s.v = Math.min(62, s.v + 6);
+      s.slide = s.clean = s.kick = 0;
+      break;
     case "pulse":
       s.v = Math.min(62, s.v + 4);
       break;
@@ -83,7 +95,7 @@ function strike(a: Driver, b: Driver, d: number, x: number) {
   const s = a.s,
     t = b.s,
     spec = fleet[s.car];
-  if (!s.active || t.immunity) return;
+  if (!s.active || t.immunity || altitude(t) > 1.6) return;
   const cast = s.active === spec.duration;
   const range = Math.hypot(d, x);
   let shove = 0,
@@ -146,7 +158,8 @@ function bump(a: Driver, b: Driver, length: number) {
     x = t.lane - s.lane;
   const across = 2.2 - Math.abs(x),
     along = 3.1 - Math.abs(d);
-  if (across <= 0 || along <= 0) return;
+  if (across <= 0 || along <= 0 || Math.abs(altitude(s) - altitude(t)) > 1.6)
+    return;
   const dir = Math.sign(x) || (a.grid < b.grid ? 1 : -1);
   const lateral = across < along;
   const rear = d >= 0 ? s : t,

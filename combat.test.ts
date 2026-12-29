@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { blank, create, step, L } from "./race.ts";
-import { resolveKarts } from "./combat.ts";
+import { altitude, resolveKarts } from "./combat.ts";
 import { fleet } from "./garage.ts";
 import { InputBuffer } from "./controls.ts";
 const gas = { ...blank(), gas: true };
@@ -55,7 +55,7 @@ test("跨起点接触，完赛和复位车辆不阻挡", () => {
     assert.equal(c.s.impact, 0);
   }
 });
-test("六车技能独立，击打有距离、方向、护盾与受击保护", () => {
+test("车型技能独立，击打有距离、方向、护盾与受击保护", () => {
   for (const [id, offset, x] of [
     [0, 4, 0],
     [2, 3.4, 0],
@@ -140,4 +140,40 @@ test("八车混跑三圈时进度有限，过线冻结，分段之和等于总�
       p.time,
     );
   }
+});
+test("Roadster 飞行 144 步，可转向，不能漂移刷气或复位刷新", () => {
+  const s = car(1, 6).s;
+  const input = { ...gas, skill: true, drift: true, turn: 1 };
+  step(s, input);
+  assert.equal(s.active, 144);
+  assert.equal(altitude(s), 0);
+  for (let i = 0; i < 72; i++) step(s, input);
+  assert.equal(altitude(s), 3.6);
+  assert(s.lane > 0 && s.lane <= 9 && s.charge === 0 && !s.slide);
+  const copy = { ...s };
+  step(copy, { ...gas, reset: true });
+  assert.equal(altitude(copy), 0);
+  assert(copy.cooldown > 0);
+  for (let i = 0; i < 72; i++) step(s, gas);
+  assert.equal(altitude(s), 0);
+  assert.equal(s.cooldown, 576);
+});
+test("腾飞越过地面车与震地，同高度相撞，着陆后恢复追尾", () => {
+  const a = car(1, 6, 80, 0, 46),
+    b = car(2, 0, 82, 0, 30);
+  a.s.active = 72;
+  b.s.active = fleet[0].duration;
+  resolveKarts([a, b], L);
+  assert.equal(a.s.v, 46);
+  assert.equal(a.s.d, 80);
+  assert.equal(a.s.immunity, 0);
+  const peer = car(3, 6, 82);
+  peer.s.active = 72;
+  resolveKarts([a, peer], L);
+  assert(a.s.v < 46 && peer.s.v > 30);
+  const landing = car(1, 6, 80, 0, 46);
+  landing.s.active = 12;
+  b.s.active = 0;
+  resolveKarts([landing, b], L);
+  assert(landing.s.v < 46 && b.s.v > 30);
 });

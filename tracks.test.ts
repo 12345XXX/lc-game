@@ -21,7 +21,7 @@ test("七条赛道均独立封闭，缩略图不越界，非法编号回到太�
     }
   }
 });
-test("六车七图三圈均可完赛且过线冻结，每图撞墙和复位保留进度", () => {
+test("七车七图三圈均可完赛且过线冻结，每图撞墙和复位保留进度", () => {
   for (const t of tracks) {
     for (let car = 0; car < fleet.length; car++) {
       const s = create(0, car, t.id);

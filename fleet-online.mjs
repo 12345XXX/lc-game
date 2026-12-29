@@ -5,7 +5,7 @@ import { fleet } from "./garage.ts";
 const peers = [];
 try {
   let code = "";
-  for (const car of [0, 1, 2, 3, 4, 5, 999, "3"]) {
+  for (const car of [0, 1, 2, 3, 4, 5, 6, 999]) {
     const socket = new WebSocket(
       `ws://127.0.0.1:${process.env.PORT || 5173}/race`,
     );
@@ -27,7 +27,7 @@ try {
         if (!data.started || data.tick < 60) continue;
         assert.equal(data.players.length, 8);
         for (const [index, p] of data.players.entries()) {
-          const car = index < 6 ? index : 0;
+          const car = index < fleet.length ? index : 0;
           assert.equal(p.car, car);
           assert.equal(p.s.car, car);
           assert(
@@ -39,7 +39,7 @@ try {
       }
     }),
   );
-  console.log("八客户端核对车号和实际加速通过，含两个非法车号回退");
+  console.log("八客户端核对车号和实际加速通过，含非法车号回退");
 } finally {
   for (const p of peers) p.close();
 }

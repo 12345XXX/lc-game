@@ -89,6 +89,21 @@ export const fleet = [
     grip: 1.06,
     charge: 0.86,
   },
+  {
+    name: "Roadster",
+    kind: "flight",
+    skill: "腾飞",
+    cooldown: 12,
+    duration: 144,
+    description: "升空 2.4 秒，飞越对手，左右可转向",
+    call: "SKY 07",
+    color: "#c51039",
+    style: "飞行",
+    acceleration: 13.5,
+    speed: 38.4,
+    grip: 0.97,
+    charge: 0.93,
+  },
 ];
 export const carIndex = (n: unknown) =>
   typeof n === "number" && Number.isInteger(n) && n >= 0 && n < fleet.length

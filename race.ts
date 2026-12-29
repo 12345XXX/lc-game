@@ -1,4 +1,10 @@
-import { combatState, jolt, notifyHit, updateSkill } from "./combat.ts";
+import {
+  altitude,
+  combatState,
+  jolt,
+  notifyHit,
+  updateSkill,
+} from "./combat.ts";
 import { carIndex, fleet } from "./garage.ts";
 import { tracks, trackIndex } from "./tracks.ts";
 export const { L, finish, heading, point, corners } = tracks[0];
@@ -120,6 +126,8 @@ export function step(s: State, i: Input) {
     s[key] = Math.max(0, s[key] - dt);
   updateSkill(s, !!i.skill, i.turn);
   if (s.resetTimer > 0) return;
+  const flying = spec.kind === "flight" && s.active > 0;
+  const clear = flying && altitude(s) > 1.6;
   s.neutral = i.turn === 0 ? s.neutral + dt : 0;
   if (!s.window) s.shots = 0;
   if (!s.chainTime) s.chain = 0;
@@ -139,6 +147,7 @@ export function step(s: State, i: Input) {
     s.cutWindow = 0;
   }
   const drift =
+    !flying &&
     !s.cutLock &&
     !i.brake &&
     i.drift &&
@@ -205,11 +214,13 @@ export function step(s: State, i: Input) {
   }
   const cap = s.boost
     ? 60
-    : s.active && spec.kind === "ram"
-      ? 54
-      : s.spray
-        ? jetCap(s.chain)
-        : spec.speed;
+    : flying
+      ? 49
+      : s.active && spec.kind === "ram"
+        ? 54
+        : s.spray
+          ? jetCap(s.chain)
+          : spec.speed;
   if (s.stagger) s.v = Math.max(-8, s.v - dt * 18);
   if (i.brake) s.v = Math.max(-8, s.v - dt * 31);
   else if (!i.gas) s.v = Math.sign(s.v) * Math.max(0, Math.abs(s.v) - dt * 9);
@@ -224,7 +235,7 @@ export function step(s: State, i: Input) {
   const bend = Math.atan2(Math.sin(b - a), Math.cos(b - a)) / 6;
   const push =
     clamp((bend * s.v * 0.4) / spec.grip, 0.69) *
-    (s.active && spec.kind === "frost" ? 0.48 : 1);
+    (flying ? 0.35 : s.active && spec.kind === "frost" ? 0.48 : 1);
   // Short re-entries need less lateral travel. Let a committed drift
   // compensate for some outward push only when steering into the bend.
   const steering = drift
@@ -233,6 +244,11 @@ export function step(s: State, i: Input) {
       : 0.25 + Math.max(0, push * i.turn) * 0.55
     : 0.235;
   let target = s.cutLock ? 0 : clamp(steering * i.turn - push, 0.77);
+  // Vector the thrusters toward the road before touchdown.
+  if (clear && Math.abs(s.lane) > 5) {
+    const side = Math.sign(s.lane);
+    target = side * Math.min(side * target, (7 - Math.abs(s.lane)) * 0.17);
+  }
   // Ease outward yaw near a barrier only while linking jets.
   if ((s.shots || s.spray || s.linked) && s.lane * target > 0)
     target *= 1 - 0.75 * Math.min(1, Math.max(0, (Math.abs(s.lane) - 4) / 3));
@@ -249,6 +265,7 @@ export function step(s: State, i: Input) {
   const arc = s.shortcut ? Math.max(0.68, 1 - Math.max(0, bend * s.lane)) : 1;
   const advance = (s.v * Math.cos(s.yaw) * dt) / arc;
   if (
+    !clear &&
     cut &&
     delta < -27 &&
     delta + advance >= -27 &&
@@ -261,7 +278,8 @@ export function step(s: State, i: Input) {
     s.yaw = 0;
   }
   s.d = Math.max(-18, s.d + advance);
-  if (Math.abs(s.lane) >= 9) {
+  if (clear) s.lane = clamp(s.lane, 9);
+  if (!clear && Math.abs(s.lane) >= 9) {
     const side = Math.sign(s.lane);
     s.lane = side * 9;
     // Resolve velocity in the local rail frame. Per-unit-mass normal impulse
@@ -287,7 +305,7 @@ export function step(s: State, i: Input) {
       s.boost = s.spray = s.window = s.clean = 0;
       s.contact = side;
     } else s.contact = 0;
-  } else if (Math.abs(s.lane) < 8.8) s.contact = 0;
+  } else if (clear || Math.abs(s.lane) < 8.8) s.contact = 0;
   s.kick *= 0.91;
   if (Math.abs(s.kick) < 0.04) s.kick = 0;
 }

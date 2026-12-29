@@ -2,6 +2,7 @@ import { bindTouch } from "./touch.ts";
 import { KartAudio } from "./engine.ts";
 import { Pace } from "./pace.ts";
 import { lookouts } from "./lookouts.ts";
+import { altitude } from "./combat.ts";
 import { fleet } from "./garage.ts";
 import { recordCrossing, standings, readResults } from "./results.ts";
 import { showHistory, finishRace, updateBoard } from "./scoreboard.ts";
@@ -598,7 +599,7 @@ function addKart(p) {
     );
     badge.position.y = 3.35;
     badge.scale.set(3.25, 0.68, 1);
-    v.add(badge);
+    (v.userData.effects.body ?? v).add(badge);
   }
   vehicles.set(p.id, v);
   track.add(v);
@@ -862,6 +863,18 @@ function instruments() {
       local.hit +
       (local.loss && local.feedback > 15 ? "  −" + local.loss + " km/h" : "");
   }
+  if (spec.kind === "flight" && local.active && !local.contact) {
+    $("action").hidden = false;
+    prompt =
+      (local.active <= 34
+        ? "准备落地"
+        : altitude(local) > 1.6
+          ? "飞越中"
+          : "升空中") +
+      " · " +
+      altitude(local).toFixed(1) +
+      " m";
+  }
   $("message").textContent = prompt;
   $("launch").hidden = tick > 0;
   if (tick <= 0)
@@ -937,8 +950,21 @@ function race(delta) {
     v.position.set(pos.x, 0, pos.z);
     v.rotation.y = Math.PI / 2 - pos.angle - s.yaw - s.slip;
     const shock = goal.impact * goal.impact;
-    v.rotation.z = -s.yaw * 0.12 + shock * goal.side * 0.19;
-    v.position.y = shock * 0.14;
+    const body = v.userData.effects.body ?? v;
+    body.rotation.z = -s.yaw * 0.12 + shock * goal.side * 0.19;
+    const flying = fleet[goal.car].kind === "flight" && goal.active > 0;
+    const height = altitude(goal);
+    body.position.y = height + shock * 0.14;
+    if (fleet[goal.car].kind === "flight") {
+      const shadow = v.userData.effects.shadow;
+      body.rotation.x =
+        flying && !reduceMotion
+          ? 0.11 *
+            Math.sin((2 * Math.PI * goal.active) / fleet[goal.car].duration)
+          : 0;
+      shadow.material.opacity = 1 - height * 0.13;
+      body.rotation.z -= height * s.yaw * 0.21;
+    }
     const ring = v.userData.effects.ring;
     ring.visible = goal.active > 0;
     if (ring.visible) {
@@ -949,22 +975,26 @@ function race(delta) {
         wave ? 1 + progress * (spec.kind === "pulse" ? 5 : 8) : 1.54,
       );
       ring.material.opacity = wave ? 1 - progress : 0.8;
-      ring.position.y =
-        spec.kind === "guard" ? 0.68 + 0.4 * Math.sin(progress * 22) : 0.13;
+      ring.position.y = flying
+        ? 0.08
+        : spec.kind === "guard"
+          ? 0.68 + 0.4 * Math.sin(progress * 22)
+          : 0.13;
     }
     const effects = v.userData.effects;
-    effects.jets.visible = !!(goal.boost || goal.spray);
+    effects.jets.visible = !!(flying || goal.boost || goal.spray);
     effects.jets.scale.set(
       goal.boost ? 1.45 : 1,
       1.25,
       goal.boost ? 1.88 + 0.19 * Math.sin(tick) : 1.12,
     );
+    if (flying) effects.jets.scale.z = 1.75 + 0.15 * Math.sin(tick);
     if (goal.flash) effects.jets.scale.z += goal.flash * 3.5;
     effects.jets.children.forEach((m, n) =>
       m.material.color.setHex(
         n % 2
           ? 0xf2ffff
-          : goal.boost
+          : goal.boost || flying
             ? 0x00bfff
             : goal.chain >= 2
               ? 0xff3d10
@@ -991,7 +1021,7 @@ function race(delta) {
       const a = camAngle;
       camera.position.set(
         pos.x - 7.8 * Math.cos(a),
-        4.3,
+        4.3 + height * 0.94,
         pos.z - 7.8 * Math.sin(a),
       );
       // Keep the chase camera inside the barriers, including the outside of a bend.
@@ -1005,14 +1035,15 @@ function race(delta) {
       camera.position.z += nz * correction;
       camera.lookAt(
         pos.x + 7 * Math.cos(a),
-        mobile && camera.aspect < 1 ? -0.58 : 1.05,
+        (mobile && camera.aspect < 1 ? -0.58 : 1.05) + height * 0.45,
         pos.z + 7 * Math.sin(a),
       );
       camera.fov +=
         (60 +
           Math.max(0, 1 - camera.aspect) * 38 +
           goal.v * 0.16 +
-          (goal.boost ? 6 : 0) -
+          (goal.boost ? 6 : 0) +
+          height -
           camera.fov) *
         (1 - Math.exp(-delta * 8));
       if (!reduceMotion && shock > 0)

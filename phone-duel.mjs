@@ -80,6 +80,8 @@ try {
   }, 1000 / 60);
   await host.tap("#choose");
   await host.tap("#routes button:nth-child(2)");
+  const flight = process.argv.includes("--flight");
+  if (flight) await host.getByRole("button", { name: /Roadster/ }).tap();
   await host.tap("#host");
   await host.waitForSelector("#lobby");
   await guest.tap("#list button:nth-child(3)");
@@ -90,20 +92,49 @@ try {
   await host.waitForFunction(
     () => +document.querySelector("#km").textContent > 40,
   );
-  await host.tap("#ability");
-  await Promise.all([
-    host.waitForFunction(() =>
-      document.querySelector("#message").textContent.includes("命中 P2"),
-    ),
-    guest.waitForFunction(() =>
-      document.querySelector("#message").textContent.includes("P1 · 震地"),
-    ),
-  ]);
-  await Promise.all(
-    pages.map((p, i) => p.screenshot({ path: "/tmp/kart-duel-" + i + ".jpg" })),
-  );
-  assert(racers[1].s.immunity > 0);
-  console.log(racers.map((p) => [p.grid, p.s.hit, p.s.loss, p.s.cooldown]));
+  if (flight) {
+    await host.tap("#ability");
+    await host.waitForFunction(() =>
+      document.querySelector("#message").textContent.includes("飞越中"),
+    );
+    assert.equal(racers[0].s.car, 6);
+    assert(racers[0].s.active > 0);
+    await Promise.all(
+      pages.map((p, i) =>
+        p.screenshot({ path: "/tmp/roadster-duel-" + i + ".jpg" }),
+      ),
+    );
+    await host.waitForFunction(
+      () => !document.querySelector("#ability").classList.contains("live"),
+    );
+    // Client prediction may reach touchdown before the next 20 Hz snapshot.
+    const landingTick = tick + racers[0].s.active;
+    assert(racers[0].s.active <= 6);
+    for (let n = 0; tick < landingTick + 3 && n < 30; n++)
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    assert(tick >= landingTick + 3);
+    assert.equal(racers[0].s.active, 0);
+    assert.equal(await host.locator("#ability.live").count(), 0);
+    assert(racers[0].s.cooldown > 0);
+    console.log("Roadster landed", racers[0].s.d);
+  } else {
+    await host.tap("#ability");
+    await Promise.all([
+      host.waitForFunction(() =>
+        document.querySelector("#message").textContent.includes("命中 P2"),
+      ),
+      guest.waitForFunction(() =>
+        document.querySelector("#message").textContent.includes("P1 · 震地"),
+      ),
+    ]);
+    await Promise.all(
+      pages.map((p, i) =>
+        p.screenshot({ path: "/tmp/kart-duel-" + i + ".jpg" }),
+      ),
+    );
+    assert(racers[1].s.immunity > 0);
+    console.log(racers.map((p) => [p.grid, p.s.hit, p.s.loss, p.s.cooldown]));
+  }
   assert.deepEqual(errors, []);
 } finally {
   clearInterval(timer);
