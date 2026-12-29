@@ -19,9 +19,9 @@ export const combatState = () => ({
 export function altitude(s: State) {
   const spec = fleet[s.car];
   if (!s.active || spec.kind !== "flight") return 0;
-  return (
-    3.6 * Math.sin((Math.PI * (spec.duration - s.active)) / spec.duration) ** 2
-  );
+  // Half-cosine ramps for takeoff and landing with a sustained cruise.
+  const ramp = Math.min(1, s.active / 36, (spec.duration - s.active) / 36);
+  return 2.1 * (1 - Math.cos(Math.PI * ramp));
 }
 export function notifyHit(s: State, text: string) {
   s.hit = text;
@@ -56,7 +56,7 @@ export function updateSkill(s: State, pressed: boolean, turn: number) {
   notifyHit(s, spec.skill);
   switch (spec.kind) {
     case "flight":
-      s.v = Math.min(s.rush ? Infinity : 62, s.v + 6);
+      s.v = Math.min(s.rush ? Infinity : s.boost ? 75 : 68, s.v + 16);
       s.slide = s.clean = s.kick = 0;
       break;
     case "pulse":
@@ -209,7 +209,7 @@ function bump(a: Driver, b: Driver, length: number) {
         );
     } else {
       car.v = Math.min(
-        car.rush ? Infinity : 62,
+        car.rush ? Infinity : Math.max(62, before),
         Math.max(-8, before + (car === rear ? -dv : dv)),
       );
     }

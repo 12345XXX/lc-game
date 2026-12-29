@@ -211,14 +211,16 @@ export function step(s: State, i: Input) {
     s.spray = 0.72;
     // Each tap should be perceptible even if the prior exhaust hasn't faded.
     s.v = Math.min(
-      s.rush ? Infinity : s.boost ? 62 : Math.max(s.v, jetCap(s.chain)),
+      s.rush ? Infinity : Math.max(s.v, s.boost ? 62 : jetCap(s.chain)),
       s.v + (s.chain > 1 ? 5.4 : 3.6),
     );
   }
-  const cap = s.boost
-    ? 60
-    : flying
-      ? 49
+  const cap = flying
+    ? s.boost
+      ? 75
+      : 68
+    : s.boost
+      ? 60
       : s.active && spec.kind === "ram"
         ? 54
         : s.spray
@@ -229,11 +231,15 @@ export function step(s: State, i: Input) {
     // Acceleration tapers above rated speed but never reaches a speed limiter.
     const excess = Math.max(0, s.v - spec.speed);
     const thrust = s.v < spec.speed ? spec.acceleration : 4 / (1 + excess / 9);
-    const extra = s.boost
-      ? 10
-      : s.spray || flying || (s.active && spec.kind === "ram")
-        ? 5
-        : 0;
+    const extra = flying
+      ? s.boost
+        ? 23
+        : 13
+      : s.boost
+        ? 10
+        : s.spray || (s.active && spec.kind === "ram")
+          ? 5
+          : 0;
     s.v += dt * (thrust + extra / (1 + excess / 24));
   } else if (i.brake) s.v = Math.max(-8, s.v - dt * 31);
   else if (!i.gas) s.v = Math.sign(s.v) * Math.max(0, Math.abs(s.v) - dt * 9);
@@ -241,24 +247,30 @@ export function step(s: State, i: Input) {
   else
     s.v = Math.min(
       cap,
-      s.v + dt * (s.boost || s.spray ? 37 : spec.acceleration),
+      s.v + dt * (flying || s.boost || s.spray ? 37 : spec.acceleration),
     );
   const a = heading(s.d - 2),
     b = heading(s.d + 4);
   const bend = Math.atan2(Math.sin(b - a), Math.cos(b - a)) / 6;
+  // Roadster downforce limits outward slip as turbo speeds rise.
+  const bendSpeed =
+    spec.kind === "flight" && s.v > 68 ? 68 + (s.v - 68) * 0.2 : s.v;
   const push =
-    clamp((bend * s.v * 0.4) / spec.grip, 0.69) *
-    (flying ? 0.35 : s.active && spec.kind === "frost" ? 0.48 : 1);
+    clamp((bend * bendSpeed * 0.4) / spec.grip, 0.69) *
+    (flying ? 0.23 : s.active && spec.kind === "frost" ? 0.48 : 1);
   // Short re-entries need less lateral travel. Let a committed drift
   // compensate for some outward push only when steering into the bend.
   const steering = drift
     ? s.linked
       ? 0.19
       : 0.25 + Math.max(0, push * i.turn) * 0.55
-    : s.rush && push * i.turn > 0
+    : (s.rush || spec.kind === "flight") && push * i.turn > 0
       ? 0.235 + 0.65 * Math.max(0, Math.abs(push) - 0.18)
       : 0.235;
   let target = s.cutLock ? 0 : clamp(steering * i.turn - push, 0.77);
+  // Keep short mobile taps controllable as straight-line speed climbs.
+  if (spec.kind === "flight" && s.v > 55 && !drift)
+    target *= 55 / s.v;
   // Vector the thrusters toward the road before touchdown.
   if (clear && Math.abs(s.lane) > 5) {
     const side = Math.sign(s.lane);
@@ -267,8 +279,11 @@ export function step(s: State, i: Input) {
   // Ease outward yaw near a barrier only while linking jets.
   if ((s.shots || s.spray || s.linked) && s.lane * target > 0)
     target *= 1 - 0.75 * Math.min(1, Math.max(0, (Math.abs(s.lane) - 4) / 3));
+  const response =
+    spec.kind === "flight" ? Math.min(18, Math.max(9, s.v / 7)) : 9;
   s.yaw +=
-    (target - s.yaw) * (1 - Math.exp(-dt * (s.cutLock ? 24 : drift ? 6.5 : 9)));
+    (target - s.yaw) *
+    (1 - Math.exp(-dt * (s.cutLock ? 24 : drift ? 6.5 : response)));
   const slip = drift ? i.turn * (s.linked ? 0.32 : 0.5) : 0;
   s.slip += (slip - s.slip) * (1 - Math.exp(-dt * (s.cutLock ? 25 : 8)));
   s.lane += (s.v * Math.sin(s.yaw) + s.kick) * dt;

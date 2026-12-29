@@ -792,6 +792,7 @@ $("help").onclick = () =>
   ($(rush ? "rushManual" : "manual") as HTMLDialogElement).showModal();
 
 function instruments() {
+  const flying = fleet[local.car].kind === "flight" && local.active > 0;
   const d = (local.d + L) % L;
   const next = signs.find((v) => v.d > d) ?? signs[0];
   const distance = Math.round((next.d - d + L) % L);
@@ -807,8 +808,8 @@ function instruments() {
   $("next").classList.toggle("turnNow", approach);
   if (approach)
     $("next").textContent =
-      (mobile ? "漂移" : "Shift") +
-      (next.dir > 0 ? " + →" : " + ←") +
+      (flying ? "空中转向 " : mobile ? "漂移 + " : "Shift + ") +
+      (next.dir > 0 ? "→" : "←") +
       "　" +
       distance +
       " m";
@@ -826,7 +827,9 @@ function instruments() {
     ? "喷射  " + local.boost.toFixed(1) + " s"
     : local.tanks
       ? "Ctrl  使用氮气"
-      : "Shift + 方向  集气";
+      : flying
+        ? "腾飞中"
+        : "Shift + 方向  集气";
   $("use").classList.toggle("active", !!(local.tanks || local.boost));
   let prompt = "";
   if (local.resetTimer) prompt = "复位中";
@@ -891,13 +894,15 @@ function instruments() {
       local.hit +
       (local.loss && local.feedback > 15 ? "  −" + local.loss + " km/h" : "");
   }
-  if (spec.kind === "flight" && local.active && !local.contact) {
+  if (flying && !local.contact) {
     $("action").hidden = false;
     prompt =
-      (local.active <= 34
+      (local.active <= 36
         ? "准备落地"
         : altitude(local) > 1.6
-          ? "飞越中"
+          ? local.boost
+            ? "氮气飞越中"
+            : "飞越中"
           : "升空中") +
       " · " +
       altitude(local).toFixed(1) +
@@ -1022,7 +1027,8 @@ function race(delta) {
     );
     if (blazing && !goal.boost && !goal.spray)
       effects.jets.scale.z = 0.58 + Math.min(0.54, (goal.v - 38) / 80);
-    if (flying) effects.jets.scale.z = 1.75 + 0.15 * Math.sin(tick);
+    if (flying)
+      effects.jets.scale.z = (goal.boost ? 2.2 : 1.75) + 0.15 * Math.sin(tick);
     if (goal.flash) effects.jets.scale.z += goal.flash * 3.5;
     effects.jets.children.forEach((m, n) =>
       m.material.color.setHex(

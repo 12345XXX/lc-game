@@ -141,22 +141,22 @@ test("八车混跑三圈时进度有限，过线冻结，分段之和等于总�
     );
   }
 });
-test("Roadster 飞行 144 步，可转向，不能漂移刷气或复位刷新", () => {
+test("Roadster 飞行 216 步，可转向，不能漂移刷气或复位刷新", () => {
   const s = car(1, 6).s;
   const input = { ...gas, skill: true, drift: true, turn: 1 };
   step(s, input);
-  assert.equal(s.active, 144);
+  assert.equal(s.active, 216);
   assert.equal(altitude(s), 0);
-  for (let i = 0; i < 72; i++) step(s, input);
-  assert.equal(altitude(s), 3.6);
+  for (let i = 0; i < 108; i++) step(s, input);
+  assert.equal(altitude(s), 4.2);
   assert(s.lane > 0 && s.lane <= 9 && s.charge === 0 && !s.slide);
   const copy = { ...s };
   step(copy, { ...gas, reset: true });
   assert.equal(altitude(copy), 0);
   assert(copy.cooldown > 0);
-  for (let i = 0; i < 72; i++) step(s, gas);
+  for (let i = 0; i < 108; i++) step(s, gas);
   assert.equal(altitude(s), 0);
-  assert.equal(s.cooldown, 576);
+  assert.equal(s.cooldown, 264);
 });
 test("腾飞越过地面车与震地，同高度相撞，着陆后恢复追尾", () => {
   const a = car(1, 6, 80, 0, 46),
@@ -176,4 +176,24 @@ test("腾飞越过地面车与震地，同高度相撞，着陆后恢复追尾",
   b.s.active = 0;
   resolveKarts([landing, b], L);
   assert(landing.s.v < 46 && b.s.v > 30);
+});
+test("Roadster 经典极速、腾飞提速、空中氮气和落地惯性", () => {
+  const s = car(1, 6, 0, 0, 0).s;
+  for (let i = 0; i < 150; i++) step(s, gas);
+  assert.equal(s.v, 45);
+  step(s, { ...gas, skill: true });
+  assert(s.v >= 61);
+  for (let i = 0; i < 30; i++) step(s, gas);
+  assert.equal(s.v, 68);
+  assert(altitude(s) > 1.6);
+  s.tanks = 1;
+  step(s, { ...gas, boost: true });
+  for (let i = 0; i < 18; i++) step(s, gas);
+  assert.equal(s.v, 75);
+  assert.equal(s.tanks, 0);
+  while (s.active > 1) step(s, gas);
+  const beforeLanding = s.v;
+  step(s, gas);
+  assert(beforeLanding > 68 && Math.abs(beforeLanding - s.v - 14 / 60) < 1e-8);
+  assert.equal(altitude(s), 0);
 });

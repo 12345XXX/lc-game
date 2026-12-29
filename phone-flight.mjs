@@ -33,6 +33,7 @@ try {
     () => window.sample.active > 45 && window.sample.active < 86,
   );
   assert.match(await page.innerText("#message"), /飞越中/);
+  assert.equal(await page.evaluate(() => window.sample.v), 68);
   await shot("air");
   await page.waitForFunction(() => window.sample.active === 0);
   await shot("land");
