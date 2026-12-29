@@ -2,7 +2,7 @@
 <html lang="zh">
   <meta charset="utf-8" /><meta
     name="viewport"
-    content="width=device-width,initial-scale=1"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
   /><link rel="icon" href="data:," /><title>太阳宫街赛 · SUN CIRCUIT</title>
   <style>
     * {
@@ -780,6 +780,7 @@
       );
     }
   </style>
+  <link rel="stylesheet" href="/phone.css" />
   <body>
     <dialog id="courses">
       <form method="dialog"><button>关闭 ×</button></form>
@@ -882,6 +883,7 @@
           ><button id="visit">街区预览 ↗</button></small
         >
       </header>
+      <div id="showroom"></div>
       <section id="panel">
         <h1 id="trackTitle">太阳宫街赛</h1>
         <div id="routeBar">
@@ -922,6 +924,15 @@
       </div>
     </div>
     <div id="hud" hidden>
+      <div id="pad">
+        <button data-key="ArrowLeft" aria-label="左转">◀</button>
+        <button data-key="ArrowRight" aria-label="右转">▶</button>
+        <button data-key="ArrowDown">刹车</button>
+        <button data-key="ShiftLeft">漂移</button>
+        <button data-key="KeyJ">氮气</button>
+        <button data-key="coast">松油</button>
+        <button data-key="KeyR">复位</button>
+      </div>
       <div id="stats"></div>
       <div hidden id="split"></div>
       <div hidden id="pace"></div>

@@ -1,3 +1,4 @@
+import { bindTouch } from "./touch.ts";
 import { KartAudio } from "./engine.ts";
 import { Pace } from "./pace.ts";
 import { lookouts } from "./lookouts.ts";
@@ -24,25 +25,42 @@ const $ = <K extends string>(id: K) =>
   document.getElementById(id) as K extends keyof Elements
     ? Elements[K]
     : HTMLElement;
+const mobile = matchMedia("(pointer: coarse), (max-width: 760px)").matches;
+document.documentElement.classList.toggle("phone", mobile);
+const showroom = $("showroom");
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
 document.body.append(renderer.domElement);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 const camera = new T.PerspectiveCamera(48, 1, 0.1, 900);
 function resize() {
+  const preview = mobile && !$("garage").hidden;
+  const parent = preview ? showroom : document.body;
+  if (renderer.domElement.parentElement !== parent)
+    parent.append(renderer.domElement);
+  const width = preview
+    ? showroom.clientWidth
+    : document.documentElement.clientWidth;
+  const height = preview
+    ? showroom.clientHeight
+    : document.documentElement.clientHeight;
   renderer.setPixelRatio(
     Math.min(
       1.5,
       devicePixelRatio,
-      Math.sqrt(2350000 / (innerWidth * innerHeight)),
+      Math.sqrt((mobile ? 850000 : 2350000) / (width * height)),
     ),
   );
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
+  renderer.setSize(width, height);
+  camera.aspect = width / height;
   camera.updateProjectionMatrix();
 }
 resize();
 window.onresize = resize;
+if (mobile)
+  new MutationObserver(resize).observe($("garage"), {
+    attributeFilter: ["hidden"],
+  });
 const studio = new T.Scene();
 let sunCity: T.Scene, track: T.Scene;
 function lighting(s: T.Scene, outdoors: boolean) {
@@ -53,7 +71,7 @@ function lighting(s: T.Scene, outdoors: boolean) {
     sun.position.set(-600, 280, 522);
     sun.target.position.set(-360, 0, 578);
     s.add(sun.target);
-    sun.shadow.mapSize.set(3072, 3072);
+    sun.shadow.mapSize.setScalar(mobile ? 1024 : 3072);
     Object.assign(sun.shadow.camera, {
       left: -270,
       right: 270,
@@ -152,6 +170,35 @@ let racing = false,
 const buffer = new InputBuffer();
 const vehicles = new Map(),
   keys = new Set();
+const pad = bindTouch(
+  $("pad"),
+  () => {
+    if (racing && tick > 0 && !pausePanel.open) advanceTo(performance.now());
+  },
+  () => {
+    if (!racing || pausePanel.open || $("hud").hidden) return;
+    if (tick <= 0) buffer.reset(controls());
+    else buffer.change(controls());
+  },
+);
+if (mobile) {
+  $("pause").textContent = "暂停";
+  $("exit").textContent = "退出";
+  $("pausePanel").querySelector("p").textContent =
+    "继续后自动加速。按住刹车可减速或倒车。";
+  $("manual").querySelector("h2").textContent = "触屏驾驶";
+  const tips = [
+    "自动加速。左手按住右箭头，右手按漂移至少 0.25 秒。松开漂移，左手滑到左箭头回正。轻点松油，松手时小喷。",
+    "按住松油，同向再漂约 0.15 秒。出现两个 ◆ 后反打方向，放开松油喷第一次，再点一次松油喷第二次。",
+    "第一喷后按住松油，重复同向短漂和反打，放开松油续喷。",
+    "长漂结束后反打方向，在 0.34 秒内再点漂移，车尾回正后轻点松油。",
+  ];
+  $("manual")
+    .querySelectorAll("p")
+    .forEach((p, i) => (p.textContent = tips[i]));
+  $("manual").querySelector("small:last-child").textContent =
+    "◆ 表示小喷机会。氮气键亮起时点按用瓶。";
+}
 let fighting = false;
 $("fight").onclick = () => openMode(false);
 $("pulseMode").onclick = () => openMode(true);
@@ -186,7 +233,7 @@ try {
 function refreshSound() {
   for (const id of ["sound", "soundRace"]) {
     const btn = $(id);
-    btn.textContent = (sound ? "音效 开" : "音效 关") + " · M";
+    btn.textContent = (sound ? "音效 开" : "音效 关") + (mobile ? "" : " · M");
     btn.setAttribute("aria-pressed", String(sound));
   }
 }
@@ -214,6 +261,7 @@ function pauseSolo() {
   // Keep held driving keys until keyup. Losing focus still clears them.
   buffer.reset();
   motor.stop();
+  pad.clear();
   pausePanel.showModal();
 }
 $("pause").onclick = pauseSolo;
@@ -225,6 +273,7 @@ pausePanel.onclose = () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     motor.stop();
+    if (mobile) releaseDriving();
     pauseSolo();
   }
 });
@@ -302,22 +351,34 @@ window.onkeyup = (e) => {
   keys.delete(e.code);
   if (racing) buffer.change(controls());
 };
-window.onblur = () => {
+function releaseDriving() {
+  pad.clear();
+  if (mobile) pauseSolo();
   keys.clear();
   buffer.reset();
   if (racing && sock?.readyState === 1) sock.send(JSON.stringify(input()));
-};
+}
+window.onblur = releaseDriving;
+window.addEventListener("focus", () => {
+  if (mobile && racing && sock && !$("hud").hidden) buffer.reset(controls());
+});
 function input() {
   return { ...buffer.next(), seq: ++seq };
 }
 function controls() {
-  const down = (a, b = "") => keys.has(a) || keys.has(b);
+  const down = (a, b = "") =>
+    keys.has(a) || keys.has(b) || pad.held.has(a) || pad.held.has(b);
   return {
-    gas: down("KeyW", "ArrowUp"),
+    gas:
+      down("KeyW", "ArrowUp") ||
+      (mobile &&
+        !document.hidden &&
+        !pad.held.has("coast") &&
+        !down("KeyS", "ArrowDown")),
     brake: down("KeyS", "ArrowDown"),
     turn: +down("KeyD", "ArrowRight") - +down("KeyA", "ArrowLeft"),
     drift: down("ShiftLeft", "ShiftRight") || down("Space"),
-    boost: down("ControlLeft", "ControlRight") || down("KeyJ"),
+    boost: down("KeyJ") || down("ControlLeft", "ControlRight"),
     reset: down("KeyR"),
   };
 }
@@ -436,6 +497,7 @@ function removeVehicle(v: T.Group) {
   });
 }
 function clearRace() {
+  pad.clear();
   motor.stop();
   racing = false;
   $("hud").hidden = $("result").hidden = true;
@@ -461,6 +523,9 @@ function enterRace() {
   if (sound) motor.unlock();
   (document.activeElement as HTMLElement)?.blur();
   $("lobby").hidden = $("garage").hidden = true;
+  $("stats").textContent = "1 / 3 圈";
+  $("center").textContent = "";
+  $("split").hidden = true;
   $("hud").hidden = false;
   $("pause").hidden = !!sock;
   racing = true;
@@ -682,7 +747,11 @@ function instruments() {
   $("next").classList.toggle("turnNow", approach);
   if (approach)
     $("next").textContent =
-      (next.dir > 0 ? "Shift + →" : "Shift + ←") + "　" + distance + " m";
+      (mobile ? "漂移" : "Shift") +
+      (next.dir > 0 ? " + →" : " + ←") +
+      "　" +
+      distance +
+      " m";
   if (finish - local.d < 180) {
     $("next").hidden = local.d >= finish;
     $("next").textContent = "终点　" + Math.ceil(finish - local.d) + " m";
@@ -741,11 +810,18 @@ function instruments() {
         ? "快速回正"
         : "");
   $("action").hidden = !prompt || local.d >= finish;
+  if (mobile && local.shots && !local.contact && !local.flash)
+    prompt = pad.held.has("coast")
+      ? "松手小喷"
+      : local.shots === 2
+        ? "双喷 · 点两次松油"
+        : "轻点松油 · 小喷";
   $("message").textContent = prompt;
   $("launch").hidden = tick > 0;
   if (tick <= 0)
-    $("launch").textContent =
-      course.name + "　·　按住 ↑ 起步　 Shift + 方向漂移";
+    $("launch").textContent = mobile
+      ? "自动加速 · 方向 + 漂移"
+      : course.name + "　·　按住 ↑ 起步　 Shift + 方向漂移";
   $("action").classList.toggle("hotJet", !!(local.window || local.spray));
   $("action").classList.toggle("wall", !!local.contact);
   $("pulse").classList.toggle("impact", !!local.contact);
@@ -857,7 +933,11 @@ function race(delta) {
       camera.position.z += nz * correction;
       camera.lookAt(pos.x + 7 * Math.cos(a), 1.05, pos.z + 7 * Math.sin(a));
       camera.fov +=
-        (60 + goal.v * 0.16 + (goal.boost ? 6 : 0) - camera.fov) *
+        (60 +
+          Math.max(0, 1 - camera.aspect) * 38 +
+          goal.v * 0.16 +
+          (goal.boost ? 6 : 0) -
+          camera.fov) *
         (1 - Math.exp(-delta * 8));
       camera.updateProjectionMatrix();
     }
@@ -877,6 +957,7 @@ function race(delta) {
     motor.stop();
     finishRace(me, rank, entries.length, !!sock, trackName, cars);
     if (sock) updateBoard(entries, me, cars);
+    pad.clear();
     $("hud").hidden = true;
   }
   $("stats").textContent =
@@ -969,11 +1050,13 @@ function frame(now) {
   else {
     camera.fov = 37;
     camera.updateProjectionMatrix();
-    const radius = Math.max(9.55, 14.5 / camera.aspect);
+    const radius = mobile
+      ? Math.max(6.6, 8.4 / camera.aspect)
+      : Math.max(9.55, 14.5 / camera.aspect);
     camera.position.set(0, 2.9, radius);
     camera.lookAt(0, 0.77, 0);
     const offset = radius * 0.141 * camera.aspect;
-    studio.position.x = offset;
+    studio.position.x = mobile ? 0 : offset;
     models[k].rotation.y = -0.74 + 0.23 * Math.sin(now / 2400);
     renderer.render(studio, camera);
   }

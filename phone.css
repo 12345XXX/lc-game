@@ -1,0 +1,400 @@
+#pad,
+#showroom {
+  display: none;
+}
+.phone {
+  --l: max(10px, env(safe-area-inset-left));
+  --r: max(10px, env(safe-area-inset-right));
+  --t: max(8px, env(safe-area-inset-top));
+  --b: max(12px, env(safe-area-inset-bottom));
+  --key: clamp(52px, 16vw, min(18vh, 82px));
+  -webkit-text-size-adjust: 100%;
+  & button {
+    touch-action: manipulation;
+  }
+  & #garage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto clamp(140px, 23dvh, 260px) auto auto;
+    align-content: start;
+    overflow: auto;
+    background: #faf8ee;
+    padding: var(--t) var(--r) var(--b) var(--l);
+    &:before,
+    &:after {
+      display: none;
+    }
+    & header,
+    & footer,
+    & #panel,
+    & #caption {
+      position: static;
+      transform: none;
+      width: auto;
+    }
+    & header {
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    & header small {
+      font-size: 0;
+      letter-spacing: 0;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: end;
+      gap: 4px;
+    }
+    & header button {
+      font-size: 12px;
+      padding: 7px !important;
+      margin: 0 !important;
+      white-space: nowrap;
+    }
+    & .logo {
+      font-size: 16px;
+      max-width: 78px;
+    }
+    & #showroom {
+      display: block;
+      position: relative;
+      overflow: hidden;
+      border-radius: 20px;
+      background:
+        radial-gradient(circle, #ffeeb4 0 34%, transparent 34.4%),
+        repeating-linear-gradient(120deg, #fff2 0 15px, transparent 15px 30px),
+        #95dedb;
+    }
+    & #caption {
+      grid-area: 2/1;
+      align-self: end;
+      justify-self: start;
+      text-align: left;
+      padding: 8px;
+      font-size: 16px;
+      background: #fffdf5ed;
+      border-radius: 0 12px 0 18px;
+    }
+    & #caption small {
+      font-size: 9px;
+      letter-spacing: 1px;
+    }
+    & #showroom {
+      grid-area: 2/1;
+    }
+    & #panel {
+      padding: 10px 4px;
+    }
+    & h1 {
+      font-size: 29px;
+      margin-bottom: 3px;
+    }
+    & #list {
+      margin: 10px 0;
+      gap: 7px;
+    }
+    & #list button {
+      min-height: 43px;
+      padding: 5px 8px;
+    }
+    & #ratings {
+      margin-bottom: 12px;
+    }
+    & #ratings b {
+      font-size: clamp(11px, 3.4vw, 15px);
+    }
+    & #join input,
+    & .row button,
+    & #join button {
+      padding: 12px 4px;
+      text-align: center;
+      font-size: 16px;
+    }
+    & #error {
+      position: static;
+      margin: 4px;
+    }
+    & footer {
+      gap: 6px;
+      font-size: 10px;
+    }
+    & footer span {
+      display: none;
+    }
+  }
+  & dialog,
+  & #result article,
+  & #records,
+  & #courses,
+  & #manual,
+  & #pausePanel {
+    padding: 16px;
+    max-height: 90dvh;
+    overflow: auto;
+  }
+  & #lobby {
+    max-height: 90dvh;
+    overflow: auto;
+    padding: 18px;
+  }
+  & #routes {
+    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  & #routes button {
+    padding: 7px;
+    min-width: 0;
+  }
+  & #routes b {
+    font-size: 15px;
+  }
+  & #tour {
+    max-width: 95vw;
+    overflow: auto;
+  }
+  & #splits .scoreRow,
+  & .scoreRow {
+    padding: 6px;
+    font-size: 13px;
+    min-width: 0;
+  }
+  & #total {
+    font-size: 26px;
+  }
+  & #result h2 {
+    font-size: 18px;
+  }
+  & .row button {
+    padding: 12px 6px;
+    font-size: 15px;
+  }
+  & #hud {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    pointer-events: auto;
+  }
+  & #hint,
+  & #use {
+    display: none;
+  }
+  & #pad {
+    display: block;
+  }
+  & #pad button,
+  & #hud :is(#exit, #pause, #soundRace) {
+    position: absolute;
+    pointer-events: auto;
+    touch-action: none;
+    color: white;
+    background: #102945db;
+    border: 1px solid #ffffff80;
+    border-radius: 12px;
+    top: var(--t);
+    padding: 0;
+    height: 36px;
+    width: 52px;
+    font-size: 13px;
+  }
+  & #exit {
+    right: var(--r);
+  }
+  & #pause {
+    right: calc(var(--r) + 57px);
+  }
+  & #hud #soundRace {
+    top: calc(var(--t) + 40px);
+    right: var(--r);
+    width: 66px;
+  }
+  & #pad button {
+    width: var(--key);
+    height: var(--key);
+    border-radius: 40%;
+    font-size: 16px;
+    top: auto;
+    bottom: var(--b);
+    box-shadow: inset 0 -4px #0002;
+    z-index: 3;
+  }
+  & #pad [data-key="ArrowLeft"] {
+    left: var(--l);
+    font-size: 24px;
+  }
+  & #pad [data-key="ArrowRight"] {
+    left: calc(var(--l) + var(--key) + 8px);
+    font-size: 24px;
+  }
+  & #pad [data-key="ArrowDown"] {
+    left: var(--l);
+    bottom: calc(var(--b) + var(--key) + 8px);
+  }
+  & #pad [data-key="ShiftLeft"] {
+    right: var(--r);
+    background: #ee4921;
+  }
+  & #pad [data-key="coast"] {
+    right: calc(var(--r) + var(--key) + 8px);
+  }
+  & #pad [data-key="KeyJ"] {
+    right: var(--r);
+    bottom: calc(var(--b) + var(--key) + 8px);
+    color: #8ce5ff;
+  }
+  & #hud:has(.ready) [data-key="KeyJ"] {
+    background: #0075eb;
+    box-shadow: 0 0 16px cyan;
+    color: white;
+  }
+  & #pad [data-key="KeyR"] {
+    right: calc(var(--r) + 71px);
+    top: calc(var(--t) + 40px);
+    width: 42px;
+    height: 36px;
+    font-size: 13px;
+    border-radius: 12px;
+  }
+  & #hud #pad button.pressed {
+    background: #ffdc63;
+    color: #102945;
+    transform: scale(0.93);
+  }
+  & #stats,
+  & #next,
+  & #action,
+  & #pace,
+  & #split,
+  & #launch {
+    font-size: 12px;
+    padding: 6px 9px;
+    letter-spacing: 0;
+    border-radius: 8px;
+  }
+  & #stats {
+    left: var(--l);
+    top: var(--t);
+    max-width: calc(100vw - 145px);
+  }
+  & #map {
+    left: var(--l);
+    top: calc(var(--t) + 50px);
+    width: clamp(80px, 26vw, 120px);
+    height: auto;
+  }
+  & #pace {
+    left: var(--l);
+    top: calc(var(--t) + 146px);
+  }
+  & #next {
+    top: calc(var(--t) + 92px);
+    max-width: 42vw;
+    padding: 6px;
+  }
+  & #split {
+    left: 50%;
+    transform: translateX(-50%);
+    top: calc(var(--t) + 182px);
+    white-space: nowrap;
+  }
+  & #speed {
+    left: 50%;
+    right: auto;
+    bottom: calc(var(--b) + var(--key) + 4px);
+    transform: translateX(-50%);
+    width: 136px;
+    padding: 6px 10px;
+  }
+  & #km {
+    font-size: 23px;
+  }
+  & #pct,
+  & #dial {
+    font-size: 12px;
+  }
+  & #dial {
+    margin: 1px 0;
+  }
+  & #bar {
+    height: 5px;
+  }
+  & #bottles b {
+    padding: 1px 6px;
+    font-size: 11px;
+  }
+  & #action,
+  & #jetCount {
+    left: 50%;
+    bottom: calc(var(--b) + var(--key) + 80px);
+  }
+  & #jetCount {
+    bottom: calc(var(--b) + var(--key) + 114px);
+    font-size: 12px;
+  }
+  & #center {
+    font-size: 38px;
+  }
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  .phone #garage {
+    grid-template-columns: minmax(310px, 1fr) 1fr;
+    grid-template-rows: auto auto auto;
+    column-gap: 12px;
+  }
+  .phone #garage header,
+  .phone #garage footer {
+    grid-column: 1/-1;
+  }
+  .phone #garage .logo {
+    max-width: none;
+  }
+  .phone #garage #showroom,
+  .phone #garage #caption {
+    grid-area: 2/2;
+    position: sticky;
+    top: var(--t);
+  }
+  .phone #garage #showroom {
+    align-self: start;
+    height: min(76dvh, 390px);
+  }
+  .phone #garage #caption {
+    align-self: start;
+    top: calc(var(--t) + min(76dvh, 390px) - 54px);
+    margin-top: min(60dvh, 336px);
+  }
+  .phone #garage #panel {
+    grid-area: 2/1;
+    padding-top: 0;
+  }
+  .phone #speed {
+    bottom: var(--b);
+  }
+  .phone #next {
+    top: var(--t);
+  }
+  .phone #action {
+    bottom: auto;
+    top: calc(var(--t) + 36px);
+  }
+  .phone #jetCount {
+    bottom: auto;
+    top: calc(var(--t) + 70px);
+  }
+  .phone #split {
+    top: calc(var(--t) + 90px);
+  }
+  .phone #map {
+    top: calc(var(--t) + 34px);
+    width: 90px;
+  }
+  .phone #pace {
+    top: calc(var(--t) + 108px);
+  }
+  .phone #routes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.phone body > canvas {
+  max-width: 100vw;
+  max-height: 100dvh;
+}
