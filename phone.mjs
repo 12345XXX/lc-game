@@ -25,6 +25,8 @@ try {
     await p.waitForTimeout(600);
     await p.screenshot({ path: "/tmp/phone-" + name + ".jpg" });
   };
+  const rush = process.argv.includes("--rush");
+  if (rush) await p.tap("#rush");
   await snap("garage");
   await p.tap("#choose");
   await snap("tracks");
@@ -34,6 +36,11 @@ try {
   await p.waitForSelector("#hud");
   await p.waitForSelector("#launch");
   await snap("launch");
+  if (rush) {
+    assert.match(await p.innerText("#launch"), /狂飙/);
+    for (const key of ["ArrowDown", "coast"])
+      assert(!(await p.isVisible("[data-key=" + key + "]")));
+  }
   await p.waitForFunction(
     () => Number(document.querySelector("#km").textContent) > 65,
   );
@@ -67,6 +74,7 @@ try {
         window.sample = e.detail;
       }),
     );
+    let peak = 0;
     let previous = "",
       walls = 0,
       contact = false;
@@ -75,6 +83,7 @@ try {
       assert.ok(Date.now() < end);
       const s = await p.evaluate(() => window.sample);
       if (s) {
+        peak = Math.max(peak, s.v);
         if (s.contact && !contact) walls++;
         contact = !!s.contact;
         const error = s.lane + s.yaw * 6;
@@ -87,14 +96,22 @@ try {
       }
       await p.waitForTimeout(80);
     }
-    console.log("walls", walls, await p.innerText("#result"));
+    console.log(
+      "peak km/h",
+      peak * 3.6,
+      "walls",
+      walls,
+      await p.innerText("#result"),
+    );
     await p.setViewportSize({ width: 390, height: 844 });
     await snap("result");
     assert.equal(await p.evaluate(() => innerWidth), 390);
     assert.equal(await p.locator("#splits .scoreRow").count(), 3);
+    if (rush) assert.match(await p.innerText("#eventName"), /狂飙/);
     await p.tap("#rematch");
     await p.waitForSelector("#hud");
     await p.waitForSelector("#launch");
+    if (rush) assert.match(await p.innerText("#launch"), /狂飙/);
     assert.match(await p.innerText("#stats"), /1 \/ 3 圈/);
   }
   await p.tap("#exit");
@@ -108,6 +125,7 @@ try {
     });
     guest.on("pageerror", (e) => errors.push(e.message));
     await guest.goto(p.url());
+    if (rush) await p.tap("#rush");
     await p.tap("#host");
     await p.waitForSelector("#room");
     const code = (await p.innerText("#room")).slice(-4);
@@ -122,7 +140,17 @@ try {
       await page.waitForFunction(
         () => Number(document.querySelector("#km").textContent) > 40,
       );
-      assert.match(await page.innerText("#stats"), /2 名/);
+      assert.match(
+        await page.innerText("#stats"),
+        rush ? /狂飙 [12]\/2/ : /2 名/,
+      );
+      if (rush) {
+        assert(!(await page.isVisible("[data-key=ArrowDown]")));
+        assert(!(await page.isVisible("[data-key=coast]")));
+        await page.waitForFunction(
+          () => Number(document.querySelector("#km").textContent) > 150,
+        );
+      }
       console.log(await page.innerText("#stats"), await page.innerText("#km"));
       await page.tap('[data-key="KeyR"]');
     }

@@ -115,6 +115,7 @@ mesh(
   0,
 );
 const cars = fleet.map((v) => v.name);
+let rush = false;
 let k = 0,
   models = cars.map((_, j) => kart(j));
 function select(n) {
@@ -143,7 +144,7 @@ function select(n) {
     spec.description;
   $("ratings").replaceChildren(
     ...[
-      ["极速", Math.round(spec.speed * 3.6) + " km/h"],
+      [rush ? "基准速度" : "极速", Math.round(spec.speed * 3.6) + " km/h"],
       ["加速", spec.acceleration + " m/s²"],
       ["抓地", Math.round(spec.grip * 100) + "%"],
       ["集气", Math.round(spec.charge * 100) + "%"],
@@ -229,6 +230,29 @@ if (mobile) {
   $("manual").querySelector("small:last-child").textContent =
     "金色键发动车型技能。◆ 表示小喷机会。氮气键亮起时点按用瓶。";
 }
+
+const recordName = () => (rush ? trackName + " · 狂飙" : trackName);
+const pauseText = $("pausePanel").querySelector("p");
+const classicPause = pauseText.textContent;
+const classicHint = $("hint").innerHTML;
+function setRush(enabled: boolean) {
+  rush = enabled;
+  select(k);
+  $("help").textContent = rush ? "狂飙教学" : "漂移教学";
+  $("rush").setAttribute("aria-pressed", String(rush));
+  $("classic").setAttribute("aria-pressed", String(!rush));
+  $("hud").classList.toggle("rush", rush);
+  $("solo").textContent = rush ? "单人狂飙 ↗" : "单人试跑 ↗";
+  $("host").textContent = rush ? "创建狂飙房" : "创建房间";
+  pauseText.textContent = rush
+    ? "狂飙持续加速，不能刹车。有效漂移结束后自动小喷。"
+    : classicPause;
+  $("hint").innerHTML = rush
+    ? "狂飙 · 持续加速，禁止刹车　← → 转向　Shift 漂移后自动小喷　Ctrl 氮气　R 复位"
+    : classicHint;
+}
+$("classic").onclick = () => setRush(false);
+$("rush").onclick = () => setRush(true);
 let fighting = false;
 $("fight").onclick = () => openMode(false);
 $("pulseMode").onclick = () => openMode(true);
@@ -401,12 +425,13 @@ function controls() {
     keys.has(a) || keys.has(b) || pad.held.has(a) || pad.held.has(b);
   return {
     gas:
+      rush ||
       down("KeyW", "ArrowUp") ||
       (mobile &&
         !document.hidden &&
         !pad.held.has("coast") &&
         !down("KeyS", "ArrowDown")),
-    brake: down("KeyS", "ArrowDown"),
+    brake: !rush && down("KeyS", "ArrowDown"),
     turn: +down("KeyD", "ArrowRight") - +down("KeyA", "ArrowLeft"),
     drift: down("ShiftLeft", "ShiftRight") || down("Space"),
     boost: down("KeyJ") || down("ControlLeft", "ControlRight"),
@@ -543,7 +568,7 @@ function clearRace() {
   history = [];
   departed = [];
 }
-$("recordsOpen").onclick = () => showHistory(trackName, cars);
+$("recordsOpen").onclick = () => showHistory(recordName(), cars);
 $("rematch").onclick = () => {
   if (sock) sock.send(JSON.stringify({ rematch: true }));
   else {
@@ -562,7 +587,7 @@ function enterRace() {
   $("pause").hidden = !!sock;
   racing = true;
   pace = sock ? null : new Pace(local, L);
-  personalLap = readResults(trackName).fastest;
+  personalLap = readResults(recordName()).fastest;
   buffer.reset(controls());
   camAngle = undefined;
   camera.fov = 60;
@@ -614,7 +639,8 @@ function connect(code) {
       location.host +
       "/race",
   ));
-  ws.onopen = () => ws.send(JSON.stringify({ code, car: k, track: course.id }));
+  ws.onopen = () =>
+    ws.send(JSON.stringify({ code, car: k, track: course.id, rush }));
   ws.onclose = () => {
     if (sock === ws) {
       sock = null;
@@ -634,10 +660,11 @@ function connect(code) {
     }
     if (m.id) {
       self = m.id;
+      setRush(m.rush === true);
       choose(trackIndex(m.track));
       prepareTrack();
       $("roomTrack").textContent =
-        course.name + "　/　" + course.level + " · 好友房";
+        recordName() + "　/　" + course.level + " · 好友房";
       $("room").textContent = "房间 " + m.code;
 
       return;
@@ -684,7 +711,7 @@ $("solo").onclick = () => {
   if (sock || racing) return;
   self = 0;
   tick = -180;
-  local = create(0, k, course.id);
+  local = create(0, k, course.id, rush);
   players = [{ id: 0, car: k, s: local, time: 0, laps: [] }];
   addKart(players[0]);
   enterRace();
@@ -761,7 +788,8 @@ try {
 } catch {}
 choose(preferred);
 const telemetry = new URLSearchParams(location.search).has("telemetry");
-$("help").onclick = () => ($("manual") as HTMLDialogElement).showModal();
+$("help").onclick = () =>
+  ($(rush ? "rushManual" : "manual") as HTMLDialogElement).showModal();
 
 function instruments() {
   const d = (local.d + L) % L;
@@ -878,9 +906,11 @@ function instruments() {
   $("message").textContent = prompt;
   $("launch").hidden = tick > 0;
   if (tick <= 0)
-    $("launch").textContent = mobile
-      ? "自动加速 · 方向 + 漂移"
-      : course.name + "　·　按住 ↑ 起步　 Shift + 方向漂移";
+    $("launch").textContent = rush
+      ? "狂飙 · 持续加速，漂移后自动小喷"
+      : mobile
+        ? "自动加速 · 方向 + 漂移"
+        : course.name + "　·　按住 ↑ 起步　 Shift + 方向漂移";
   $("action").classList.toggle("hotJet", !!(local.window || local.spray));
   $("action").classList.toggle("wall", !!local.contact);
   $("pulse").classList.toggle("impact", !!local.contact || local.impact > 0);
@@ -982,12 +1012,16 @@ function race(delta) {
           : 0.13;
     }
     const effects = v.userData.effects;
-    effects.jets.visible = !!(flying || goal.boost || goal.spray);
+    const blazing =
+      goal.rush && goal.v > fleet[goal.car].speed && !goal.contact;
+    effects.jets.visible = !!(blazing || flying || goal.boost || goal.spray);
     effects.jets.scale.set(
       goal.boost ? 1.45 : 1,
       1.25,
       goal.boost ? 1.88 + 0.19 * Math.sin(tick) : 1.12,
     );
+    if (blazing && !goal.boost && !goal.spray)
+      effects.jets.scale.z = 0.58 + Math.min(0.54, (goal.v - 38) / 80);
     if (flying) effects.jets.scale.z = 1.75 + 0.15 * Math.sin(tick);
     if (goal.flash) effects.jets.scale.z += goal.flash * 3.5;
     effects.jets.children.forEach((m, n) =>
@@ -1041,7 +1075,7 @@ function race(delta) {
       camera.fov +=
         (60 +
           Math.max(0, 1 - camera.aspect) * 38 +
-          goal.v * 0.16 +
+          Math.min(85, goal.v) * 0.16 +
           (goal.boost ? 6 : 0) +
           height -
           camera.fov) *
@@ -1066,13 +1100,19 @@ function race(delta) {
   const rank = standings(ranked).indexOf(me) + 1;
   if (me.time && $("result").hidden) {
     motor.stop();
-    finishRace(me, rank, entries.length, !!sock, trackName, cars);
+    finishRace(me, rank, entries.length, !!sock, recordName(), cars);
     if (sock) updateBoard(entries, me, cars);
     pad.clear();
     $("hud").hidden = true;
   }
   $("stats").textContent =
-    (sock ? "第 " + rank + " / " + ranked.length + " 名　·　" : "计时赛　") +
+    (rush
+      ? sock
+        ? "狂飙 " + rank + "/" + ranked.length + " · "
+        : "狂飙　"
+      : sock
+        ? "第 " + rank + " / " + ranked.length + " 名　·　"
+        : "计时赛　") +
     Math.min(3, 1 + Math.floor(Math.max(0, local.d) / L)) +
     " / 3 圈　" +
     clock(me.time || Math.max(0, tick));

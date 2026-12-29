@@ -11,6 +11,7 @@ const browser = await chromium.launch({
 });
 const racers = [],
   peers = [];
+let rush = false;
 let started = false,
   tick = -180,
   timer;
@@ -36,19 +37,20 @@ try {
       ws.onMessage((raw) => {
         const msg = JSON.parse(raw);
         if (msg.car !== undefined) {
+          if (!peers.length) rush = msg.rush === true;
           peers.push(ws);
           racers.push({
             id,
             grid: id,
             car: msg.car,
-            s: create(id - 1, msg.car, 1),
+            s: create(id - 1, msg.car, 1, rush),
             input: blank(),
             ack: 0,
             pending: [],
             time: 0,
             laps: [],
           });
-          ws.send(JSON.stringify({ id, code: "1234", track: 1 }));
+          ws.send(JSON.stringify({ id, code: "1234", track: 1, rush }));
         } else if (msg.start) {
           started = true;
         } else if (msg.seq) enqueue(racers[id - 1], msg, started && tick > 0);
@@ -82,16 +84,27 @@ try {
   await host.tap("#routes button:nth-child(2)");
   const flight = process.argv.includes("--flight");
   if (flight) await host.getByRole("button", { name: /Roadster/ }).tap();
+  if (process.argv.includes("--rush")) await host.tap("#rush");
   await host.tap("#host");
   await host.waitForSelector("#lobby");
   await guest.tap("#list button:nth-child(3)");
   await guest.fill("#code", "1234");
   await guest.tap("#enter");
   await guest.waitForSelector("#lobby");
+  if (process.argv.includes("--rush")) {
+    assert(rush);
+    assert.match(await guest.innerText("#roomTrack"), /狂飙/);
+  }
   await host.tap("#start");
   await host.waitForFunction(
     () => +document.querySelector("#km").textContent > 40,
   );
+  if (rush) {
+    for (const p of pages) {
+      assert(!(await p.isVisible("[data-key=ArrowDown]")));
+      assert.match(await p.innerText("#stats"), /狂飙/);
+    }
+  }
   if (flight) {
     await host.tap("#ability");
     await host.waitForFunction(() =>

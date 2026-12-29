@@ -18,7 +18,8 @@ export const blank = () => ({
   reset: false,
   skill: false,
 });
-export const create = (slot = 0, car = 0, track = 0) => ({
+export const create = (slot = 0, car = 0, track = 0, rush = false) => ({
+  rush,
   ...combatState(),
   car: carIndex(car),
   track: trackIndex(track),
@@ -82,6 +83,8 @@ function bank(s: State) {
 export function step(s: State, i: Input) {
   const { heading, finish, L, cut } = tracks[s.track];
   if (s.d >= finish) return;
+  // A room rule, applied identically to client prediction and server input.
+  if (s.rush && (!i.gas || i.brake)) i = { ...i, gas: true, brake: false };
   const spec = fleet[s.car];
   const tapShift = i.drift && !s.driftHeld;
   s.driftHeld = i.drift;
@@ -198,7 +201,7 @@ export function step(s: State, i: Input) {
     s.slide = s.clean = 0;
     s.linked = false;
   }
-  if (tapGas && !i.brake && s.shots > 0 && !s.contact) {
+  if ((s.rush || tapGas) && !i.brake && s.shots > 0 && !s.contact) {
     s.shots--;
     s.cutWindow = 0;
     s.window = s.shots ? 0.64 : 0;
@@ -208,7 +211,7 @@ export function step(s: State, i: Input) {
     s.spray = 0.72;
     // Each tap should be perceptible even if the prior exhaust hasn't faded.
     s.v = Math.min(
-      s.boost ? 62 : Math.max(s.v, jetCap(s.chain)),
+      s.rush ? Infinity : s.boost ? 62 : Math.max(s.v, jetCap(s.chain)),
       s.v + (s.chain > 1 ? 5.4 : 3.6),
     );
   }
@@ -222,7 +225,17 @@ export function step(s: State, i: Input) {
           ? jetCap(s.chain)
           : spec.speed;
   if (s.stagger) s.v = Math.max(-8, s.v - dt * 18);
-  if (i.brake) s.v = Math.max(-8, s.v - dt * 31);
+  if (s.rush) {
+    // Acceleration tapers above rated speed but never reaches a speed limiter.
+    const excess = Math.max(0, s.v - spec.speed);
+    const thrust = s.v < spec.speed ? spec.acceleration : 4 / (1 + excess / 9);
+    const extra = s.boost
+      ? 10
+      : s.spray || flying || (s.active && spec.kind === "ram")
+        ? 5
+        : 0;
+    s.v += dt * (thrust + extra / (1 + excess / 24));
+  } else if (i.brake) s.v = Math.max(-8, s.v - dt * 31);
   else if (!i.gas) s.v = Math.sign(s.v) * Math.max(0, Math.abs(s.v) - dt * 9);
   else if (s.v > cap) s.v = Math.max(cap, s.v - 14 * dt);
   else
@@ -242,7 +255,9 @@ export function step(s: State, i: Input) {
     ? s.linked
       ? 0.19
       : 0.25 + Math.max(0, push * i.turn) * 0.55
-    : 0.235;
+    : s.rush && push * i.turn > 0
+      ? 0.235 + 0.65 * Math.max(0, Math.abs(push) - 0.18)
+      : 0.235;
   let target = s.cutLock ? 0 : clamp(steering * i.turn - push, 0.77);
   // Vector the thrusters toward the road before touchdown.
   if (clear && Math.abs(s.lane) > 5) {

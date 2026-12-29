@@ -193,6 +193,7 @@ html:not(.phone) #ability {
   & #records,
   & #courses,
   & #manual,
+  & #rushManual,
   & #pausePanel {
     padding: 16px;
     max-height: 90dvh;

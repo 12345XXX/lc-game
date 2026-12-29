@@ -56,18 +56,18 @@ export function updateSkill(s: State, pressed: boolean, turn: number) {
   notifyHit(s, spec.skill);
   switch (spec.kind) {
     case "flight":
-      s.v = Math.min(62, s.v + 6);
+      s.v = Math.min(s.rush ? Infinity : 62, s.v + 6);
       s.slide = s.clean = s.kick = 0;
       break;
     case "pulse":
-      s.v = Math.min(62, s.v + 4);
+      s.v = Math.min(s.rush ? Infinity : 62, s.v + 4);
       break;
     case "guard":
       s.stagger = 0;
       s.kick = 0;
       break;
     case "ram":
-      s.v = Math.min(62, s.v + 10);
+      s.v = Math.min(s.rush ? Infinity : 62, s.v + 10);
       break;
     case "dash":
       s.kick = 15 * (turn || -Math.sign(s.lane) || 1);
@@ -208,7 +208,10 @@ function bump(a: Driver, b: Driver, length: number) {
           dv * 0.35,
         );
     } else {
-      car.v = Math.min(62, Math.max(-8, before + (car === rear ? -dv : dv)));
+      car.v = Math.min(
+        car.rush ? Infinity : 62,
+        Math.max(-8, before + (car === rear ? -dv : dv)),
+      );
     }
     if (!fresh) continue;
     jolt(car, side, 0, Math.min(1, 0.24 + closing * 0.06));

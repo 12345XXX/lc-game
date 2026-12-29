@@ -141,3 +141,41 @@ test("倒车与复位不增加赛程或补气", () => {
   assert.equal(s.lane, 0);
   assert.equal(s.tanks, 1);
 });
+
+test("狂飙强制给油、禁止刹车，超过常规极速和氮气上限仍能提速", () => {
+  for (const car of [0, 2, 6]) {
+    const s = create(0, car, 0, true);
+    const brake = { ...blank(), brake: true };
+    for (let n = 0; n < 240; n++) step(s, brake);
+    assert(s.gasHeld && s.v > 40);
+    s.v = 85;
+    s.d = 15;
+    step(s, { ...brake, skill: true });
+    assert(s.v > 85);
+    const prev = s.v;
+    step(s, blank());
+    assert(s.v > prev);
+    step(s, { ...brake, reset: true });
+    assert.equal(s.v, 0);
+    for (let n = 0; n < 60; n++) step(s, brake);
+    assert(s.rush && s.v > 0);
+  }
+  const classic = create();
+  step(classic, { ...blank(), brake: true });
+  assert(classic.v < 0);
+});
+test("狂飙漂移出弯自动小喷，氮气能继续提速，撞墙仍掉速", () => {
+  const s = { ...create(0, 0, 0, true), v: 70 };
+  for (let n = 0; n < 16; n++) step(s, { ...blank(), turn: 1, drift: true });
+  const v = s.v;
+  step(s, blank());
+  assert(s.v > v + 3 && s.spray > 0 && !s.shots);
+  s.tanks = 1;
+  step(s, { ...blank(), boost: true });
+  assert(s.boost > 0 && !s.tanks);
+  s.lane = 9;
+  s.yaw = 0.44;
+  const fast = s.v;
+  step(s, blank());
+  assert(s.v < fast && s.contact);
+});

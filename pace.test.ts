@@ -26,6 +26,7 @@ test("影子按车和图隔离，起步圈与飞驰圈独立，倒车不覆盖�
   assert.equal(next.at(46).finished, true);
   for (let d = 1; d <= 9; d++) next.record({ ...s, d }, d * 6);
   assert.equal(next.at(66).d, 13);
+  assert.equal(new Pace(create(0, 0, 0, true), 9).at(5), null);
   assert.equal(new Pace(create(0, 1), 9).at(5), null);
   assert.equal(new Pace(create(0, 0, 1), 9).at(5), null);
   for (const key of store.keys()) store.set(key, "{}");

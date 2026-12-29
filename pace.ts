@@ -21,7 +21,12 @@ export class Pace {
   private length: number;
   constructor(state: State, length: number) {
     this.length = length;
-    this.key = "sun.pace.1." + state.track + "." + state.car + ".";
+    this.key =
+      (state.rush ? "sun.pace.rush.1." : "sun.pace.1.") +
+      state.track +
+      "." +
+      state.car +
+      ".";
     this.trace = [pose(state, 0)];
     this.standing = this.load("standing");
     this.flying = this.load("flying");
@@ -52,7 +57,7 @@ export class Pace {
   record(s: Pose, tick: number) {
     const d = s.d - this.lap * this.length;
     const elapsed = tick - this.start;
-    if (
+    while (
       d >= this.trace.length * stride &&
       this.trace.length * stride < this.length
     )

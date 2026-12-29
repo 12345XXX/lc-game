@@ -153,6 +153,7 @@ ws.on("connection", (socket) => {
           code,
           departed: [],
           track: trackIndex(m.track),
+          rush: m.rush === true,
           players: new Map(),
           tick: 0,
           started: false,
@@ -171,7 +172,9 @@ ws.on("connection", (socket) => {
         ready: false,
       };
       room.players.set(socket, p);
-      socket.send(JSON.stringify({ id: p.id, code, track: room.track }));
+      socket.send(
+        JSON.stringify({ id: p.id, code, track: room.track, rush: room.rush }),
+      );
     } else if (
       m.start &&
       !room.started &&
@@ -181,7 +184,7 @@ ws.on("connection", (socket) => {
       room.tick = -180;
       let n = 0;
       for (const v of room.players.values()) {
-        v.s = create(n++, v.car, room.track);
+        v.s = create(n++, v.car, room.track, room.rush);
         v.grid = n;
       }
     } else if (p.time) {

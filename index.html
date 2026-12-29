@@ -485,7 +485,7 @@
       }
     }
     #pausePanel,
-    #manual {
+    :is(#manual, #rushManual) {
       width: min(530px, 92vw);
       border: none;
       background: #fffdf5;
@@ -494,17 +494,17 @@
       padding: 28px 34px;
     }
     #pausePanel::backdrop,
-    #manual::backdrop {
+    :is(#manual, #rushManual)::backdrop {
       background: #0b1c32a1;
     }
-    #manual form {
+    :is(#manual, #rushManual) form {
       float: right;
     }
-    #manual h2 {
+    :is(#manual, #rushManual) h2 {
       font-size: 30px;
       margin: 6px 0;
     }
-    #manual p {
+    :is(#manual, #rushManual) p {
       font-size: 15px;
       line-height: 1.8;
       margin: 6px 0 16px;
@@ -685,6 +685,34 @@
     #recordsOpen {
       padding: 8px 14px;
     }
+    #raceModes {
+      display: flex;
+      gap: 4px;
+      margin-top: 9px;
+      padding: 4px;
+      background: #e4ebe9;
+      border-radius: 14px;
+    }
+    #raceModes button {
+      flex: 1;
+      padding: 10px 2px;
+      font-size: 14px;
+      color: #364b5d;
+      background: transparent;
+    }
+    #raceModes [aria-pressed="true"] {
+      color: white;
+      background: #142c46;
+    }
+    #rush[aria-pressed="true"] {
+      background: linear-gradient(115deg, #9b1934, #d93b0e);
+    }
+    #hud.rush #pad :is([data-key="coast"],[data-key="ArrowDown"]) {
+      display: none;
+    }
+    #hud.rush #stats {
+      background: #8f1b29ed;
+    }
     #routeBar {
       display: flex;
       align-items: center;
@@ -810,6 +838,14 @@
         ><button type="button" onclick="location.reload()">返回车库</button>
       </form>
     </dialog>
+    <dialog id="rushManual">
+      <form method="dialog"><button>关闭 ×</button></form>
+      <small>狂飙模式</small>
+      <h2>全程加速，无需踩油</h2>
+      <p>超过基准速度后还会继续提速。不能刹车或松油，入弯前尽早转向。撞车、蹭墙仍会掉速。</p>
+      <p>按住方向和漂移至少 0.25 秒，结束干净的漂移后自动小喷。氮气和车型技能照常使用。</p>
+      <p>好友房由房主选择模式。狂飙成绩与经典竞速分开记录。</p>
+    </dialog>
     <dialog id="manual">
       <form method="dialog"><button>关闭 ×</button></form>
       <small>DRIFT LAB　 /　右弯示例</small>
@@ -892,6 +928,10 @@
         <h1 id="trackTitle">太阳宫街赛</h1>
         <div id="routeBar">
           <small id="trackInfo"></small><button id="choose">切换赛道 ⇄</button>
+        </div>
+        <div id="raceModes" role="group" aria-label="竞速模式">
+          <button id="classic" aria-pressed="true">经典竞速</button>
+          <button id="rush" aria-pressed="false">狂飙 · 无刹车</button>
         </div>
         <div id="list"></div>
         <div id="skillInfo"></div>
