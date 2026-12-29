@@ -795,7 +795,8 @@
       <small>TIME TRIAL</small>
       <h2>已暂停</h2>
       <p>按住 ↑ 可继续加速。切换窗口后请重新踩油门。</p>
-      <label id="ghostChoice"
+      <button class="raisePad" type="button"></button
+      ><label id="ghostChoice"
         ><input
           type="checkbox"
           id="ghostToggle"
@@ -890,11 +891,13 @@
           <small id="trackInfo"></small><button id="choose">切换赛道 ⇄</button>
         </div>
         <div id="list"></div>
+        <div id="skillInfo"></div>
         <div id="ratings" title="抓地和集气以大黄狗为 100%"></div>
         <div class="row">
           <button class="hot" id="solo">单人试跑 ↗</button
           ><button class="dark" id="host">创建房间</button>
         </div>
+        <button class="raisePad" type="button"></button>
         <div id="join">
           <input id="code" maxlength="4" placeholder="输入 4 位房号" /><button
             id="enter"
@@ -925,6 +928,7 @@
     </div>
     <div id="hud" hidden>
       <div id="pad">
+        <button id="ability" data-key="KeyF"></button>
         <button data-key="ArrowLeft" aria-label="左转">◀</button>
         <button data-key="ArrowRight" aria-label="右转">▶</button>
         <button data-key="ArrowDown">刹车</button>

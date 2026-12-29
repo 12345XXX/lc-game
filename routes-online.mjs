@@ -1,4 +1,5 @@
-import { create, step, blank } from "./race.ts";
+import { stepGrid } from "./grid.ts";
+import { create, blank } from "./race.ts";
 import { WebSocket } from "ws";
 import { once } from "node:events";
 import { tracks, trackIndex } from "./tracks.ts";
@@ -30,11 +31,18 @@ try {
             if (!snap.started || snap.tick < 420) continue;
             assert.equal(snap.track, trackIndex(track));
             assert.equal(snap.players.length, 2);
+            const racers = snap.players.map((p) => ({
+              grid: p.grid,
+              s: create(p.grid - 1, p.car, track),
+              input: { ...blank(), gas: true },
+              time: 0,
+              laps: [],
+            }));
+            for (let i = 1; i <= snap.tick; i++)
+              stepGrid(racers, i, snap.track);
             for (const p of snap.players) {
               assert.equal(p.s.track, trackIndex(track));
-              const expected = create(p.grid - 1, p.car, track);
-              for (let i = 0; i < snap.tick; i++)
-                step(expected, { ...blank(), gas: true });
+              const expected = racers[p.grid - 1].s;
               assert.equal(p.s.d, expected.d);
               assert.equal(p.s.lane, expected.lane);
               assert.equal(p.grid, p.car + 1);

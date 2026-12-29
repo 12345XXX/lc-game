@@ -1,3 +1,4 @@
+import { offline } from "./offline.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -12,8 +13,12 @@ try {
   });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
+  const localBuild = process.argv.includes("--offline");
+  if (localBuild) await offline(p);
   await p.goto(
-    (process.env.GAME_URL || "http://127.0.0.1:5183/") + "?telemetry",
+    (localBuild
+      ? "https://kart.invalid/"
+      : process.env.GAME_URL || "http://127.0.0.1:5183/") + "?telemetry",
   );
   await p.waitForSelector("#list .on");
   const snap = async (name) => {

@@ -301,6 +301,21 @@ export function kart(k) {
   }
   jets.visible = sparks.visible = false;
   root.add(jets, sparks);
-  root.userData.effects = { jets, sparks };
+  const ring = mesh(
+    root,
+    new T.RingGeometry(0.93, 1, 48),
+    new T.MeshBasicMaterial({
+      color: [0xffb429, 0x53deff, 0xff4720, 0x27ff9e, 0xcd83ff, 0x95faff][k],
+      side: T.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+    }),
+    0,
+    0.13,
+    0,
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
+  root.userData.effects = { jets, sparks, ring };
   return root;
 }

@@ -1,13 +1,80 @@
-#pad,
+.raisePad,
+html:not(.phone) #pad button:not(#ability),
 #showroom {
   display: none;
 }
+#skillInfo {
+  font-size: 13px;
+  color: #13554f;
+  font-weight: 700;
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+html:not(.phone) #ability {
+  position: absolute;
+  bottom: calc(4% + 155px);
+  right: 3%;
+  background: #ffdc63;
+  color: #112941;
+  pointer-events: auto;
+}
 .phone {
+  --lift: 15dvh;
   --l: max(10px, env(safe-area-inset-left));
   --r: max(10px, env(safe-area-inset-right));
   --t: max(8px, env(safe-area-inset-top));
   --b: max(12px, env(safe-area-inset-bottom));
-  --key: clamp(52px, 16vw, min(18vh, 82px));
+  --key: clamp(52px, 15.6vw, min(17dvh, 78px));
+  --gap: clamp(11px, 3.4vw, 16px);
+  &[data-lift="1"] {
+    --lift: 21dvh;
+  }
+  &[data-lift="2"] {
+    --lift: 8dvh;
+  }
+  & .raisePad {
+    display: block;
+    width: 100%;
+    margin: 12px auto;
+    padding: 10px;
+    background: #d9eeea;
+    color: #12253d;
+    font-size: 14px;
+  }
+  & #hud {
+    --steer-w: min(
+      calc(1.48 * var(--key)),
+      calc((100vw - var(--l) - var(--r)) / 2 - var(--key) - var(--gap))
+    );
+    --steer-h: calc(1.28 * var(--key));
+    --b: max(var(--lift), calc(env(safe-area-inset-bottom) + 16px));
+  }
+  & #pad [data-key="KeyF"] {
+    right: calc(var(--r) + var(--key) + var(--gap));
+    bottom: calc(var(--b) + var(--key) + var(--gap));
+    background: #ffda59;
+    color: #102942;
+    white-space: pre-line;
+    line-height: 1.15;
+    border-radius: 50%;
+    font-weight: 900;
+  }
+  & #pad #ability.cool {
+    background: #112841d9;
+    color: #bed2e5;
+    font-size: 13px;
+  }
+  & #pad #ability.live {
+    border: 2px solid #ffdc63;
+    color: #ffdc63;
+  }
+  & #pad button {
+    -webkit-tap-highlight-color: transparent;
+  }
+  & #skillInfo {
+    font-size: 12px;
+  }
+
   -webkit-text-size-adjust: 100%;
   & button {
     touch-action: manipulation;
@@ -217,28 +284,53 @@
     box-shadow: inset 0 -4px #0002;
     z-index: 3;
   }
+  & #pad :is([data-key="ArrowLeft"], [data-key="ArrowRight"]) {
+    width: var(--steer-w);
+    height: var(--steer-h);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: none;
+    transition:
+      background-color 70ms,
+      color 70ms;
+    font-size: 0;
+    background: #102945b8;
+    &::before {
+      content: "";
+      width: calc(0.32 * var(--key));
+      height: calc(0.32 * var(--key));
+      border: solid currentColor;
+      border-width: 0 6px 6px 0;
+      transform: rotate(-45deg);
+    }
+  }
   & #pad [data-key="ArrowLeft"] {
     left: var(--l);
-    font-size: 24px;
+    border-radius: 45% 0 0 45%;
+    border-right: none;
+    &::before {
+      transform: rotate(135deg);
+    }
   }
   & #pad [data-key="ArrowRight"] {
-    left: calc(var(--l) + var(--key) + 8px);
-    font-size: 24px;
+    left: calc(var(--l) + var(--steer-w));
+    border-radius: 0 45% 45% 0;
   }
   & #pad [data-key="ArrowDown"] {
     left: var(--l);
-    bottom: calc(var(--b) + var(--key) + 8px);
+    bottom: calc(var(--b) + var(--steer-h) + var(--gap));
   }
   & #pad [data-key="ShiftLeft"] {
     right: var(--r);
     background: #ee4921;
   }
   & #pad [data-key="coast"] {
-    right: calc(var(--r) + var(--key) + 8px);
+    right: calc(var(--r) + var(--key) + var(--gap));
   }
   & #pad [data-key="KeyJ"] {
     right: var(--r);
-    bottom: calc(var(--b) + var(--key) + 8px);
+    bottom: calc(var(--b) + var(--key) + var(--gap));
     color: #8ce5ff;
   }
   & #hud:has(.ready) [data-key="KeyJ"] {
@@ -258,6 +350,9 @@
     background: #ffdc63;
     color: #102945;
     transform: scale(0.93);
+    &:is([data-key="ArrowLeft"], [data-key="ArrowRight"]) {
+      transform: none;
+    }
   }
   & #stats,
   & #next,
@@ -283,25 +378,26 @@
   }
   & #pace {
     left: var(--l);
-    top: calc(var(--t) + 146px);
+    top: calc(var(--t) + 136px);
   }
   & #next {
-    top: calc(var(--t) + 92px);
+    top: calc(var(--t) + 94px);
     max-width: 42vw;
     padding: 6px;
   }
   & #split {
     left: 50%;
     transform: translateX(-50%);
-    top: calc(var(--t) + 182px);
+    top: calc(var(--t) + 162px);
     white-space: nowrap;
   }
   & #speed {
     left: 50%;
     right: auto;
-    bottom: calc(var(--b) + var(--key) + 4px);
+    top: calc(var(--t) + 84px);
+    bottom: auto;
     transform: translateX(-50%);
-    width: 136px;
+    width: 116px;
     padding: 6px 10px;
   }
   & #km {
@@ -324,10 +420,11 @@
   & #action,
   & #jetCount {
     left: 50%;
-    bottom: calc(var(--b) + var(--key) + 80px);
+    bottom: auto;
+    top: calc(var(--t) + 197px);
   }
   & #jetCount {
-    bottom: calc(var(--b) + var(--key) + 114px);
+    top: calc(var(--t) + 230px);
     font-size: 12px;
   }
   & #center {
@@ -366,8 +463,18 @@
     grid-area: 2/1;
     padding-top: 0;
   }
+}
+@media (orientation: landscape) {
+  .phone #hud {
+    --b: max(
+      calc(var(--lift) * 0.73),
+      calc(env(safe-area-inset-bottom) + 12px)
+    );
+  }
   .phone #speed {
+    top: auto;
     bottom: var(--b);
+    left: calc(100% - var(--r) - var(--key) * 2 - var(--gap) - 72px);
   }
   .phone #next {
     top: var(--t);
@@ -388,7 +495,8 @@
     width: 90px;
   }
   .phone #pace {
-    top: calc(var(--t) + 108px);
+    top: calc(var(--t) + 104px);
+    font-size: 10px;
   }
   .phone #routes {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -397,4 +505,75 @@
 .phone body > canvas {
   max-width: 100vw;
   max-height: 100dvh;
+}
+
+@media (orientation: portrait) {
+  .phone #speed {
+    right: var(--r);
+    left: auto;
+    transform: none;
+  }
+
+  .phone #next {
+    top: calc(var(--t) + 87px);
+    font-size: 11px;
+    left: 48%;
+    padding: 5px;
+  }
+  .phone #action {
+    top: calc(var(--t) + 163px);
+  }
+  .phone #jetCount {
+    top: calc(var(--t) + 196px);
+  }
+  .phone #pace {
+    top: calc(var(--t) + 130px);
+  }
+  .phone #split {
+    top: calc(var(--t) + 159px);
+  }
+  .phone #hud:has(#action:not([hidden])) #split {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-width: 365px) {
+  .phone #speed {
+    width: 96px;
+    padding: 6px;
+  }
+  .phone #map {
+    width: 70px;
+  }
+  .phone #km {
+    font-size: 17px;
+  }
+  .phone #dial {
+    gap: 3px;
+  }
+  .phone #pace {
+    top: calc(var(--t) + 115px);
+    font-size: 10px;
+  }
+  .phone #action {
+    top: calc(var(--t) + 146px);
+  }
+  .phone #jetCount {
+    top: calc(var(--t) + 177px);
+  }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  .phone #pace {
+    display: none;
+  }
+  .phone #speed {
+    width: 94px;
+    padding: 5px;
+    left: calc(100% - var(--r) - var(--key) * 2 - var(--gap) - 55px);
+  }
+  .phone #km {
+    font-size: 16px;
+  }
+  .phone #dial {
+    gap: 3px;
+  }
 }

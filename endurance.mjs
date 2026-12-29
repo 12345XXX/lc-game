@@ -1,14 +1,20 @@
-import { create, blank, step, finish } from "./race.ts";
+import { stepGrid } from "./grid.ts";
+import { create, blank } from "./race.ts";
 import { WebSocket } from "ws";
 import assert from "node:assert/strict";
-function expectedTicks(slot, car) {
-  const state = create(slot, car);
-  let ticks = 0;
-  while (state.d < finish && ticks < 26000) {
-    step(state, { ...blank(), gas: true });
-    ticks++;
+function expectedTicks(delay) {
+  const grid = [0, 1].map((car) => ({
+    grid: car + 1,
+    s: create(car, car),
+    input: { ...blank(), gas: true },
+    time: 0,
+    laps: [],
+  }));
+  for (let tick = 1; tick < 26000 && !grid.every((p) => p.time); tick++) {
+    grid[1].input.gas = tick > delay;
+    stepGrid(grid, tick, 0);
   }
-  return ticks;
+  return grid.map((p) => p.time);
 }
 const url = `ws://127.0.0.1:${process.env.PORT || 5173}/race`;
 const open = async (car) => {
@@ -25,6 +31,7 @@ const send = (s, m) => s.send(JSON.stringify(m));
 const timeout = setTimeout(() => {
   throw Error("比赛超时");
 }, 430000);
+let delay;
 let launched = false,
   finished = false;
 a.on("message", (raw) => {
@@ -36,6 +43,8 @@ a.on("message", (raw) => {
     send(a, { gas: true, seq: 1 });
   }
   if (m.tick === 60 && m.started) send(b, { gas: true, seq: 1 });
+  if (m.started && delay === undefined && m.players[1]?.ack === 1)
+    delay = m.tick - Math.round((m.players[1].s.v * 60) / 15);
   if (finished && !m.started && m.players) {
     assert(
       m.players.every((p) => !p.time && !p.ready && !p.laps.length && !p.s.d),
@@ -65,8 +74,11 @@ a.on("message", (raw) => {
     );
     assert.equal(m.players[0].car, 0);
     assert.equal(m.players[1].car, 1);
-    assert.equal(m.players[0].time, expectedTicks(0, 0));
-    assert(Math.abs(m.players[1].time - 60 - expectedTicks(1, 1)) < 15);
+    assert(delay >= 60);
+    assert.deepEqual(
+      m.players.map((p) => p.time),
+      expectedTicks(delay),
+    );
     assert(m.players[1].time < m.players[0].time);
     send(a, { rematch: true });
     send(b, { rematch: true });

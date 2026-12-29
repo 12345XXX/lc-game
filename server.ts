@@ -1,4 +1,5 @@
-import { trackIndex, tracks } from "./tracks.ts";
+import { stepGrid, enqueue } from "./grid.ts";
+import { trackIndex } from "./tracks.ts";
 import { carIndex } from "./garage.ts";
 import { lanAddress } from "./pulse/lan.ts";
 import { joinPulse, pulseTick, pulseRooms } from "./pulse/rooms.ts";
@@ -8,8 +9,7 @@ import { WebSocketServer } from "ws";
 import { readFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { randomInt } from "node:crypto";
-import { blank, create, step } from "./race.ts";
-import { recordCrossing } from "./results.ts";
+import { blank, create } from "./race.ts";
 function productionHandler() {
   const files = new Map();
   for (const path of [
@@ -189,24 +189,7 @@ ws.on("connection", (socket) => {
         p.ready = true;
         returnToLobby(room);
       }
-    } else if (Number.isSafeInteger(m.seq) && m.seq > p.ack) {
-      const nextInput = {
-        seq: m.seq,
-        reset: !!m.reset,
-        gas: !!m.gas,
-        brake: !!m.brake,
-        boost: !!m.boost,
-        drift: !!m.drift,
-        turn: [-1, 1].includes(m.turn) ? m.turn : 0,
-      };
-      if (!room.started || room.tick <= 0) {
-        p.input = nextInput;
-        p.ack = m.seq;
-      } else if (m.seq > (p.pending.at(-1)?.seq ?? p.ack)) {
-        if (p.pending.length >= 6) p.pending.shift();
-        p.pending.push(nextInput);
-      }
-    }
+    } else enqueue(p, m, room.started && room.tick > 0);
   });
   socket.on("close", () => {
     if (p) {
@@ -236,15 +219,15 @@ setInterval(() => {
     pulseTick();
     for (const r of rooms.values()) {
       r.tick++;
-      if (r.started && r.tick > 0)
+      if (r.started && r.tick > 0) {
         for (const p of r.players.values()) {
           if (p.pending.length) {
             p.input = p.pending.shift();
             p.ack = p.input.seq;
           }
-          step(p.s, p.input);
-          recordCrossing(p, p.s.d, tracks[r.track].L, r.tick);
         }
+        stepGrid([...r.players.values()], r.tick, r.track);
+      }
       if (r.tick % 3 === 0) {
         const msg = JSON.stringify({
           tick: r.tick,

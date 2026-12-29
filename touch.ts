@@ -27,16 +27,26 @@ export function bindTouch(
     if (!button || e.button !== 0) return;
     e.preventDefault();
     pad.setPointerCapture(e.pointerId);
-    change(e.pointerId, button.dataset.key);
+    const key = button.dataset.key;
+    // Mobile browsers can retarget touches near a shared edge.
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      const rect = button.getBoundingClientRect();
+      const seam = key === "ArrowLeft" ? rect.right : rect.left;
+      change(e.pointerId, e.clientX < seam ? "ArrowLeft" : "ArrowRight");
+    } else change(e.pointerId, key);
   };
   pad.onpointermove = (e) => {
     const old = fingers.get(e.pointerId);
     if (old !== "ArrowRight" && old !== "ArrowLeft") return;
-    const next = (
-      document.elementFromPoint(e.clientX, e.clientY) as HTMLElement
-    )?.dataset.key;
-    if (next === "ArrowLeft" || next === "ArrowRight")
-      change(e.pointerId, next);
+    const target = document.elementFromPoint(e.clientX, e.clientY);
+    if (!(target instanceof HTMLButtonElement)) return;
+    const next = target.dataset.key;
+    if (old === next || (next !== "ArrowLeft" && next !== "ArrowRight")) return;
+    // Only filter jitter while crossing the seam. Initial taps work on either edge.
+    const rect = target.getBoundingClientRect();
+    const distance =
+      next === "ArrowRight" ? e.clientX - rect.left : rect.right - e.clientX;
+    if (distance >= 4) change(e.pointerId, next);
   };
   pad.onpointerup =
     pad.onpointercancel =

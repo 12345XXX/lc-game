@@ -133,6 +133,13 @@ function select(n) {
     "　·　" +
     spec.style +
     "</small>";
+  $("skillInfo").textContent =
+    (mobile ? "" : "F · ") +
+    spec.skill +
+    "  /  " +
+    spec.cooldown +
+    " 秒　" +
+    spec.description;
   $("ratings").replaceChildren(
     ...[
       ["极速", Math.round(spec.speed * 3.6) + " km/h"],
@@ -182,6 +189,28 @@ const pad = bindTouch(
   },
 );
 if (mobile) {
+  const heights = ["标准", "高位", "低位"];
+  let height = 0;
+  try {
+    height = Math.max(
+      0,
+      heights.indexOf(localStorage.getItem("sun.padHeight")),
+    );
+  } catch {}
+  function showHeight() {
+    document.documentElement.dataset.lift = String(height);
+    document.querySelectorAll<HTMLButtonElement>(".raisePad").forEach((btn) => {
+      btn.textContent = "按键高度 · " + heights[height] + " ⇅";
+      btn.onclick = () => {
+        height = (height + 1) % heights.length;
+        try {
+          localStorage.setItem("sun.padHeight", heights[height]);
+        } catch {}
+        showHeight();
+      };
+    });
+  }
+  showHeight();
   $("pause").textContent = "暂停";
   $("exit").textContent = "退出";
   $("pausePanel").querySelector("p").textContent =
@@ -197,7 +226,7 @@ if (mobile) {
     .querySelectorAll("p")
     .forEach((p, i) => (p.textContent = tips[i]));
   $("manual").querySelector("small:last-child").textContent =
-    "◆ 表示小喷机会。氮气键亮起时点按用瓶。";
+    "金色键发动车型技能。◆ 表示小喷机会。氮气键亮起时点按用瓶。";
 }
 let fighting = false;
 $("fight").onclick = () => openMode(false);
@@ -320,6 +349,7 @@ window.onkeydown = (e) => {
       "ArrowRight",
       "ArrowUp",
       "ArrowDown",
+      "KeyF",
       "KeyR",
     ].includes(e.code)
   )
@@ -379,6 +409,7 @@ function controls() {
     turn: +down("KeyD", "ArrowRight") - +down("KeyA", "ArrowLeft"),
     drift: down("ShiftLeft", "ShiftRight") || down("Space"),
     boost: down("KeyJ") || down("ControlLeft", "ControlRight"),
+    skill: down("KeyF"),
     reset: down("KeyR"),
   };
 }
@@ -816,6 +847,21 @@ function instruments() {
       : local.shots === 2
         ? "双喷 · 点两次松油"
         : "轻点松油 · 小喷";
+  const spec = fleet[local.car],
+    button = $("ability");
+  const label =
+    (mobile ? "" : "F · ") +
+    spec.skill +
+    (local.cooldown ? "\n" + Math.ceil(local.cooldown / 60) + "s" : "");
+  if (button.textContent !== label) button.textContent = label;
+  button.classList.toggle("cool", local.cooldown > 0);
+  button.classList.toggle("live", local.active > 0);
+  if (local.feedback && tick > 0) {
+    $("action").hidden = false;
+    prompt =
+      local.hit +
+      (local.loss && local.feedback > 15 ? "  −" + local.loss + " km/h" : "");
+  }
   $("message").textContent = prompt;
   $("launch").hidden = tick > 0;
   if (tick <= 0)
@@ -824,15 +870,19 @@ function instruments() {
       : course.name + "　·　按住 ↑ 起步　 Shift + 方向漂移";
   $("action").classList.toggle("hotJet", !!(local.window || local.spray));
   $("action").classList.toggle("wall", !!local.contact);
-  $("pulse").classList.toggle("impact", !!local.contact);
-  $("pulse").style.opacity = local.contact
-    ? ".82"
-    : local.boost
-      ? ".95"
-      : local.spray
-        ? ".55"
-        : "0";
+  $("pulse").classList.toggle("impact", !!local.contact || local.impact > 0);
+  $("pulse").style.opacity =
+    local.impact > 0
+      ? String(local.impact)
+      : local.contact
+        ? ".82"
+        : local.boost
+          ? ".95"
+          : local.spray
+            ? ".55"
+            : "0";
 }
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let camAngle: number | undefined;
 // Consume elapsed ticks with the previous key state before a transition.
 let simulationTime = 0;
@@ -886,7 +936,22 @@ function race(delta) {
     const pos = point(s.d, s.lane);
     v.position.set(pos.x, 0, pos.z);
     v.rotation.y = Math.PI / 2 - pos.angle - s.yaw - s.slip;
-    v.rotation.z = -s.yaw * 0.12;
+    const shock = goal.impact * goal.impact;
+    v.rotation.z = -s.yaw * 0.12 + shock * goal.side * 0.19;
+    v.position.y = shock * 0.14;
+    const ring = v.userData.effects.ring;
+    ring.visible = goal.active > 0;
+    if (ring.visible) {
+      const spec = fleet[goal.car],
+        progress = 1 - goal.active / spec.duration;
+      const wave = spec.kind === "pulse" || spec.kind === "drain";
+      ring.scale.setScalar(
+        wave ? 1 + progress * (spec.kind === "pulse" ? 5 : 8) : 1.54,
+      );
+      ring.material.opacity = wave ? 1 - progress : 0.8;
+      ring.position.y =
+        spec.kind === "guard" ? 0.68 + 0.4 * Math.sin(progress * 22) : 0.13;
+    }
     const effects = v.userData.effects;
     effects.jets.visible = !!(goal.boost || goal.spray);
     effects.jets.scale.set(
@@ -906,9 +971,16 @@ function race(delta) {
               : 0xff8114,
       ),
     );
-    effects.sparks.visible = goal.slide > 0 || !!goal.contact;
-    effects.sparks.position.x = goal.contact * 0.7;
-    effects.sparks.position.z = -0.85 - (tick % 8) * 0.16;
+    effects.sparks.visible = goal.slide > 0 || !!goal.contact || shock > 0;
+    const edge = shock ? goal.side : goal.contact;
+    if (effects.sparks.visible)
+      for (const spark of effects.sparks.children)
+        spark.visible = !edge || spark.position.x * edge < 0;
+    effects.sparks.position.x = -edge * 0.1;
+    effects.sparks.position.z = shock
+      ? 0.9 - 2 * (1 - goal.impact)
+      : -0.85 - (tick % 8) * 0.16;
+    effects.sparks.scale.y = 1 + shock * 5;
     if (p.id === self) {
       const wanted = heading(s.d + 1.8, 4) + s.yaw * 0.38;
       camAngle ??= wanted;
@@ -931,7 +1003,11 @@ function race(delta) {
       const correction = Math.max(-7.7, Math.min(7.7, offset)) - offset;
       camera.position.x += nx * correction;
       camera.position.z += nz * correction;
-      camera.lookAt(pos.x + 7 * Math.cos(a), 1.05, pos.z + 7 * Math.sin(a));
+      camera.lookAt(
+        pos.x + 7 * Math.cos(a),
+        mobile && camera.aspect < 1 ? -0.58 : 1.05,
+        pos.z + 7 * Math.sin(a),
+      );
       camera.fov +=
         (60 +
           Math.max(0, 1 - camera.aspect) * 38 +
@@ -939,6 +1015,10 @@ function race(delta) {
           (goal.boost ? 6 : 0) -
           camera.fov) *
         (1 - Math.exp(-delta * 8));
+      if (!reduceMotion && shock > 0)
+        camera.translateX(
+          goal.side * shock * 0.14 * Math.cos(18 * goal.impact),
+        );
       camera.updateProjectionMatrix();
     }
     g.beginPath();

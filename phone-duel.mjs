@@ -1,0 +1,111 @@
+// Two mobile clients and the authoritative physics share an in-memory match.
+// No HTTP or WebSocket listener. This does not simulate network latency.
+import { chromium } from "playwright";
+import { offline } from "./offline.mjs";
+import { create, blank } from "./race.ts";
+import { stepGrid, enqueue } from "./grid.ts";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--enable-unsafe-swiftshader"],
+});
+const racers = [],
+  peers = [];
+let started = false,
+  tick = -180,
+  timer;
+try {
+  const pages = [];
+  const errors = [];
+  for (const [id, width] of [
+    [1, 390],
+    [2, 360],
+  ]) {
+    const page = await browser.newPage({
+      isMobile: true,
+      hasTouch: true,
+      viewport: { width, height: 780 },
+    });
+    pages.push(page);
+    page.on(
+      "pageerror",
+      (e) => errors.push(e.message) && console.log(e.message),
+    );
+    await offline(page);
+    await page.routeWebSocket("wss://kart.invalid/race", (ws) => {
+      ws.onMessage((raw) => {
+        const msg = JSON.parse(raw);
+        if (msg.car !== undefined) {
+          peers.push(ws);
+          racers.push({
+            id,
+            grid: id,
+            car: msg.car,
+            s: create(id - 1, msg.car, 1),
+            input: blank(),
+            ack: 0,
+            pending: [],
+            time: 0,
+            laps: [],
+          });
+          ws.send(JSON.stringify({ id, code: "1234", track: 1 }));
+        } else if (msg.start) {
+          started = true;
+        } else if (msg.seq) enqueue(racers[id - 1], msg, started && tick > 0);
+      });
+    });
+    await page.goto("https://kart.invalid/");
+    await page.waitForSelector("#list .on");
+  }
+  const [host, guest] = pages;
+  timer = setInterval(() => {
+    if (started && ++tick > 0) {
+      for (const p of racers) {
+        if (p.pending.length) {
+          p.input = p.pending.shift();
+          p.ack = p.input.seq;
+        }
+      }
+      stepGrid(racers, tick, 1);
+    }
+    if (tick % 3 === 0) {
+      const snap = JSON.stringify({
+        tick,
+        started,
+        track: 1,
+        players: racers.map(({ pending, input, ...p }) => p),
+      });
+      for (const ws of peers) ws.send(snap);
+    }
+  }, 1000 / 60);
+  await host.tap("#choose");
+  await host.tap("#routes button:nth-child(2)");
+  await host.tap("#host");
+  await host.waitForSelector("#lobby");
+  await guest.tap("#list button:nth-child(3)");
+  await guest.fill("#code", "1234");
+  await guest.tap("#enter");
+  await guest.waitForSelector("#lobby");
+  await host.tap("#start");
+  await host.waitForFunction(
+    () => +document.querySelector("#km").textContent > 40,
+  );
+  await host.tap("#ability");
+  await Promise.all([
+    host.waitForFunction(() =>
+      document.querySelector("#message").textContent.includes("命中 P2"),
+    ),
+    guest.waitForFunction(() =>
+      document.querySelector("#message").textContent.includes("P1 · 震地"),
+    ),
+  ]);
+  await Promise.all(
+    pages.map((p, i) => p.screenshot({ path: "/tmp/kart-duel-" + i + ".jpg" })),
+  );
+  assert(racers[1].s.immunity > 0);
+  console.log(racers.map((p) => [p.grid, p.s.hit, p.s.loss, p.s.cooldown]));
+  assert.deepEqual(errors, []);
+} finally {
+  clearInterval(timer);
+  await browser.close();
+}

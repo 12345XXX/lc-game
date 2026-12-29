@@ -14,7 +14,7 @@ export class InputBuffer {
     const base = this.queue.at(-2) ?? this.applied;
     if (
       tail &&
-      !(["gas", "drift", "boost", "reset"] as const).some(
+      !(["gas", "drift", "boost", "reset", "skill"] as const).some(
         (k) => tail[k] !== base[k] && tail[k] !== state[k],
       )
     ) {

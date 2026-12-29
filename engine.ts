@@ -12,7 +12,14 @@ export class KartAudio {
   private noise: AudioBuffer;
   private last: Pick<
     State,
-    "contact" | "tanks" | "boost" | "spray" | "chain" | "cutTime"
+    | "impact"
+    | "active"
+    | "contact"
+    | "tanks"
+    | "boost"
+    | "spray"
+    | "chain"
+    | "cutTime"
   > | null = null;
   private count = 0;
   private muted = true;
@@ -133,10 +140,12 @@ export class KartAudio {
     this.ramp(this.tire.gain, s.contact ? 0.25 : s.slide ? 0.21 : 0, 0.033);
     this.ramp(this.turbo.gain, s.boost ? 0.36 : s.spray ? 0.27 : 0, 0.05);
     if (prev) {
-      if (s.contact && !prev.contact && t - this.lastImpact > 0.24) {
-        this.cue(180, 39, 0.23, 0.55);
+      if (s.impact > prev.impact && t - this.lastImpact > 0.2) {
+        this.cue(180, 39, 0.23, 0.18 + 0.38 * s.impact);
+        this.cue(880, 110, 0.07, 0.15 * s.impact);
         this.lastImpact = t;
       }
+      if (s.active && !prev.active) this.cue(250, 920, 0.23, 0.18);
       if (s.tanks > prev.tanks) this.cue(780, 1860, 0.23, 0.19);
       if (s.boost && !prev.boost) this.cue(170, 560, 0.46, 0.21);
       if (s.spray && (!prev.spray || s.chain > prev.chain))
@@ -144,6 +153,8 @@ export class KartAudio {
       if (s.cutTime && !prev.cutTime) this.cue(550, 240, 0.12, 0.12);
     }
     this.last = {
+      active: s.active,
+      impact: s.impact,
       contact: s.contact,
       tanks: s.tanks,
       boost: s.boost,
